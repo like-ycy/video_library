@@ -123,6 +123,38 @@ if [ -n "$stray" ]; then echo "产物里出现 selenium-manager" >&2; exit 1; fi
 放在 `version`/`doctor` 自检之后、打包 App 之前 —— 这一步失败得快，不必白跑
 几分钟的 wails 构建。
 
+### 2.6 图标字体子集化（已落地，−3.96 MB）
+
+App 里最大的一件非代码资产是 Material Symbols 的**整包**可变字体：
+`go/frontend/assets/fonts/material-symbols-outlined.woff2` 3,981 KB，比主 JS
+（425 KB）大近十倍，而全项目只用了 25 个图标。
+
+`tools/subset-icons.py` 从 `go/frontend/src` 收集真正用到的图标名，按 harfbuzz
+实际排版结果取字形，裁出 63 个字形（25 个图标 + 连字输入用的字母/数字/下划线）：
+
+| 项 | 之前 | 之后 |
+|---|---|---|
+| `material-symbols-outlined.woff2` | 3,981 KB | **21 KB** |
+| 字形数 | 6,618 | 63 |
+| 可变轴 | FILL / GRAD / opsz / wght | 同左（未丢轴） |
+
+两个容易踩的点，都写在脚本注释里：
+
+1. **连字在 `rlig` 里，不是 `liga`。** 只保留 `liga` 会得到一个「图标全部退化成
+   英文单词」的字体，而浏览器不会报任何错。
+2. **必须关掉 `layout_closure`。** 打开时子集化会把「凡能由已保留字母拼出的连字」
+   全部算作可达字形，字母表是全的 → 整套图标被原样拉回来，产物仍是 3 MB 以上。
+
+回归防线是 CI 里的「校验图标字体覆盖」一步：新增图标却忘了重新生成字体时，
+它会让构建失败，而不是把问题留给用户去发现。重新生成需要一份全量字体：
+
+```bash
+tools/subset-icons.py --from <全量>.woff2 --write
+```
+
+（App 与 zip 的新体积待下次完整构建时实测后回填 §0 的表格；字体本身是 woff2，
+压缩后几乎没有再压缩空间，因此安装包应当同步减少约 3.9 MB。）
+
 ---
 
 ## 3. 第二档：scraper 改为按需组件
