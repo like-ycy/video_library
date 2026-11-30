@@ -551,6 +551,15 @@ type IssueDTO struct {
 	Message string `json:"message"`
 }
 
+// ctxOrBackground 返回应用上下文；startup 尚未执行时（例如单元测试直接构造
+// App）退化为 Background，避免把 nil 上下文传进扫描/导入。
+func (a *App) ctxOrBackground() context.Context {
+	if a.ctx != nil {
+		return a.ctx
+	}
+	return context.Background()
+}
+
 // ScanLibrary 扫描视频库，返回待刮削条目。
 //
 // 只读文件系统，不碰索引 —— 它同时服务于刮削模块的选择列表和观影模块的
@@ -561,7 +570,7 @@ func (a *App) ScanLibrary(libraryID string) (ScanResultDTO, error) {
 		return ScanResultDTO{}, fmt.Errorf("未找到视频库：%s", libraryID)
 	}
 
-	scan, err := library.Scan(ref.Root)
+	scan, err := library.Scan(a.ctxOrBackground(), ref.Root)
 	if err != nil {
 		return ScanResultDTO{}, err
 	}
@@ -606,16 +615,23 @@ func (a *App) ImportLibrary(libraryID string) (index.ImportStats, error) {
 	return index.Import(a.ctx, store, libraryID, ref.Root, a.prober, emit)
 }
 
-// RebuildIndex 清空并重建索引。
+// RebuildIndex 清空并重建索引，收藏、评分与进度原样保留。
+//
+// 「先扫描、再清空」的顺序由 index.Rebuild 保证：扫描失败时旧索引一行都不动。
 func (a *App) RebuildIndex(libraryID string) (index.ImportStats, error) {
+	ref, ok := a.cfgAt(libraryID)
+	if !ok {
+		return index.ImportStats{}, fmt.Errorf("未找到视频库：%s", libraryID)
+	}
 	store, err := a.store(libraryID)
 	if err != nil {
 		return index.ImportStats{}, err
 	}
-	if err := store.Reset(a.ctx); err != nil {
-		return index.ImportStats{}, err
+
+	emit := func(done, total int) {
+		a.emit(eventIndexProgress, map[string]any{"done": done, "total": total})
 	}
-	return a.ImportLibrary(libraryID)
+	return index.Rebuild(a.ctx, store, libraryID, ref.Root, a.prober, emit)
 }
 
 // reserveScrape 原子地占用刮削权：要么拿到，要么说清为什么拿不到。
@@ -859,7 +875,7 @@ func (p scrapePlan) actresses() map[string]library.Candidate {
 }
 
 func (a *App) planScrape(ref config.LibraryRef, stems []string, force bool) (scrapePlan, error) {
-	scan, err := library.Scan(ref.Root)
+	scan, err := library.Scan(a.ctxOrBackground(), ref.Root)
 	if err != nil {
 		return scrapePlan{}, err
 	}

@@ -138,6 +138,8 @@ export interface ImportStats {
   Probed: number;
   MediaCached: number;
   Vanished: number;
+  /** 实际写入数据库的行数；内容没变的记录不重写，热导入时为 0。 */
+  Written: number;
   Issues: unknown[] | null;
 }
 export interface Backend {

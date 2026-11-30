@@ -155,21 +155,24 @@ func (s *Store) migrate(ctx context.Context) error {
 	return tx.Commit()
 }
 
-// Reset 清空全部索引数据，保留库文件本身。
+// ClearVideos 清空派生索引里的视频记录，保留库文件与用户数据。
 //
-// 重建索引是产品功能而不是运维手段：用户点了「重建索引」之后，下一次扫描会
-// 把一切重新推导出来。user_data 也一并清空 —— 它由用户显式操作触发。
-func (s *Store) Reset(ctx context.Context) error {
+// 重建索引是产品功能而不是运维手段：用户点了「重建索引」之后，下一次扫描会把
+// videos 重新推导出来，而 user_data 推导不出来 —— 它只能靠业务键在重建前后
+// 对上号。所以这里只删 videos。
+//
+// 需要抹掉收藏/进度时必须是另一个明确说明后果的操作，不能复用这个函数：
+// 本函数被「重建索引」这个按钮调用，而界面上那句「收藏、评分和进度按业务键
+// 保留」就是它的契约。
+func (s *Store) ClearVideos(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("开启清空事务: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	for _, table := range []string{"videos", "user_data"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table); err != nil {
-			return fmt.Errorf("清空 %s: %w", table, err)
-		}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM videos"); err != nil {
+		return fmt.Errorf("清空 videos: %w", err)
 	}
 	return tx.Commit()
 }

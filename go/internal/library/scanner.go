@@ -1,7 +1,10 @@
 package library
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -16,6 +19,11 @@ const (
 	IssueUnparsableName IssueKind = "unparsable_name"
 	// IssueSidecar 边车 JSON 读取或解析失败。
 	IssueSidecar IssueKind = "sidecar"
+	// IssueDirUnreadable 演员目录存在但读不进来（权限、网络盘抖动）。
+	//
+	// 与「目录被删掉」必须分开：前者不能作为「这下面视频已消失」的依据，
+	// 否则一个临时读失败就会让正常视频从默认列表里消失。
+	IssueDirUnreadable IssueKind = "dir_unreadable"
 )
 
 // Issue 是扫描中发现的一个非致命问题。
@@ -33,23 +41,46 @@ type Issue struct {
 type ScanResult struct {
 	Candidates []Candidate
 	Issues     []Issue
+
+	// Complete 是本轮「已完整枚举」的演员目录名。
+	//
+	// 索引层用它划定「可以判定消失」的范围：只有完整枚举过的目录里没出现的
+	// 记录才允许标 missing。目录存在但读不进来时它不在这个列表里 —— 那下面的
+	// 视频必须保持上次状态，否则一次网络盘抖动就能让整批正常视频消失。
+	Complete []string
+
+	// Summaries 是各演员目录的边车内容，按番号索引。
+	//
+	// 扫描已经读过边车（要判刮削状态与缺图），这里原样带出去，索引层就不必
+	// 为同一个文件再读一遍。
+	Summaries map[string]map[string]Video
 }
 
 // Scan 遍历库根下的演员目录，收集视频并标注刮削状态。
-func Scan(root string) (ScanResult, error) {
+//
+// ctx 只在目录之间检查：os.ReadDir 本身不可中断，而遍历几百个目录是毫秒级的事。
+// 真正耗时的是导入阶段的 ffprobe，那里另有一层取消检查。
+func Scan(ctx context.Context, root string) (ScanResult, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return ScanResult{}, fmt.Errorf("读取库根目录 %s: %w", root, err)
 	}
 
-	var result ScanResult
+	result := ScanResult{Summaries: make(map[string]map[string]Video, len(entries))}
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return ScanResult{}, err
+		}
 		if !entry.IsDir() || entry.Name() == MetaDirName {
 			continue
 		}
-		candidates, issues := scanActress(root, entry.Name())
+		candidates, issues, summary, complete := scanActress(root, entry.Name())
 		result.Candidates = append(result.Candidates, candidates...)
 		result.Issues = append(result.Issues, issues...)
+		result.Summaries[entry.Name()] = summary
+		if complete {
+			result.Complete = append(result.Complete, entry.Name())
+		}
 	}
 
 	sort.Slice(result.Candidates, func(i, j int) bool {
@@ -64,29 +95,39 @@ func Scan(root string) (ScanResult, error) {
 	return result, nil
 }
 
-func scanActress(root, actress string) ([]Candidate, []Issue) {
+// scanActress 扫描单个演员目录。
+//
+// complete 表示这个目录是否被完整枚举：
+//   - 目录不存在（被删掉）：算完整枚举，结果就是空集，它下面的记录确实该判消失；
+//   - 目录存在但读不进来（权限被改、网络盘瞬时错误）：不算完整，调用方不得据此
+//     改动任何记录的消失状态。
+func scanActress(root, actress string) (candidates []Candidate, issues []Issue, summary map[string]Video, complete bool) {
 	actressDir := ActressDir(root, actress)
 
-	summary, issue := loadSummary(actressDir, actress)
-	var issues []Issue
+	// 先读目录再读边车：读目录失败的两种原因（不存在 / 读不进来）必须分开处理，
+	// 而边车读取失败在两种情况下都只会退化成「没有元数据」，先判断目录能省掉
+	// 一条会误导人的边车 Issue。
+	entries, err := os.ReadDir(actressDir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, nil, true
+		}
+		return nil, []Issue{{
+			Kind: IssueDirUnreadable, Actress: actress, Subject: actressDir,
+			Message: fmt.Sprintf("读取演员目录失败，本次不判定该目录下的视频是否消失: %v", err),
+		}}, nil, false
+	}
+
+	face, issue := loadSummary(actressDir, actress)
 	if issue != nil {
 		issues = append(issues, *issue)
 	}
 
-	known := make(map[string]Video, len(summary.Videos))
-	for _, video := range summary.Videos {
+	known := make(map[string]Video, len(face.Videos))
+	for _, video := range face.Videos {
 		known[video.Fanha] = video
 	}
 
-	entries, err := os.ReadDir(actressDir)
-	if err != nil {
-		return nil, append(issues, Issue{
-			Kind: IssueSidecar, Actress: actress, Subject: actressDir,
-			Message: fmt.Sprintf("读取演员目录失败: %v", err),
-		})
-	}
-
-	var candidates []Candidate
 	for _, entry := range entries {
 		if entry.IsDir() || !IsVideoFile(entry.Name()) {
 			continue
@@ -132,7 +173,7 @@ func scanActress(root, actress string) ([]Candidate, []Issue) {
 		}
 		candidates = append(candidates, candidate)
 	}
-	return candidates, issues
+	return candidates, issues, known, true
 }
 
 // loadSummary 读取边车 JSON。文件不存在是正常状态（尚未刮削），不产生 Issue。
