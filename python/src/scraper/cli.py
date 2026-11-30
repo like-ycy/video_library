@@ -31,7 +31,7 @@ from typing import TextIO
 
 import httpx
 
-from . import __version__, driver_dir, env_check, layout, protocol
+from . import __version__, driver_dir, env_check, imagecheck, layout, protocol
 from .browser import fetch_html, open_session
 from .downloader import ImageDownloader
 from .models import ScrapeResult, Target, VideoMeta
@@ -524,41 +524,72 @@ def _download_images(
     protocol.item_done(target.fanha, result.to_payload(), job=target.job)
 
 
+def _usable_image(path: Path) -> bool:
+    """磁盘上的这张图能不能用：存在、非空，且不是一张伪装成图片的错误页。
+
+    只看「存在且非空」是不够的：反爬页、验证码页、被重定向到的登录页都是
+    200 + 非空正文，历史版本会把它们存成 `cover.jpg` 并永久跳过。这类文件必须
+    判为不可用并删掉 —— 留着它就等于把错误永久缓存，而下次运行只会看到
+    「文件已存在」，连一条日志都不会有。
+
+    但**删文件只依据「正文像 HTML」这一条确凿证据**：认不出魔数的内容照样放行。
+    用户的老库里可能躺着我们没收录的图片格式，用「我不认识它」当理由删掉别人的
+    图片是不可接受的。
+    """
+    try:
+        if not path.is_file() or path.stat().st_size == 0:
+            return False
+    except OSError:
+        return False
+
+    if imagecheck.is_image_file(path):
+        return True
+
+    if imagecheck.looks_like_html_file(path):
+        log.error("删除伪装成图片的 HTML（下次会重新下载）：%s", path)
+        with suppress(OSError):
+            path.unlink()
+        return False
+
+    log.warning("无法识别为已知图片格式，但也不像 HTML，保留：%s", path)
+    return True
+
+
 def _verify_cover(target: Target, name: str = layout.COVER_NAME) -> str:
-    """确认封面真的在磁盘上，返回相对文件名；不在则返回空串。
+    """确认封面真的在磁盘上，返回相对文件名；不在或不可用则返回空串。
 
     `download()` 内部已经校验过一次，这里再查一遍是因为它同时覆盖「跳过已存在
     文件」那条路径 —— 那条路径只看文件在不在，不保证 Go 拿到路径之后文件还活着
-    （同步盘、杀软隔离、用户手删）。
+    （同步盘、杀软隔离、用户手删），也不保证历史上没有写进过坏内容。
     """
     path = layout.cover_path(target.out, name)
-    if path.is_file() and path.stat().st_size > 0:
+    if _usable_image(path):
         return name
-    log.error("%s 封面未落盘：%s", _tag(target), path)
+    log.error("%s 封面未落盘或不可用：%s", _tag(target), path)
     return ""
 
 
 def _verify_shots(target: Target, total: int) -> list[str]:
-    """返回磁盘上确实存在的截图文件名，并把缺失的逐个列进日志。
+    """返回磁盘上确实可用的截图文件名，并把缺失的逐个列进日志。
 
     按 `total` 遍历而不是按「哪些下载返回了 True」：跳过已存在文件、重试后成功、
     写入被清掉，这三种情况只有问磁盘才能得到一致答案。
 
-    「存在」的判定与 Go 侧 `artExists` 一致地要求非空：两个地方对同一件事给出
-    不同答案时，会出现「日志说截图齐全、界面说缺图」这种自相矛盾的状态。
+    「可用」的判定与 Go 侧 `artExists` 一致地要求非空，并在 Python 侧多查一层
+    「是不是 HTML 伪装成图片」：两个地方对同一件事给出不同答案时，会出现
+    「日志说截图齐全、界面说缺图」这种自相矛盾的状态。
     """
     kept: list[str] = []
     missing: list[str] = []
     for index in range(1, total + 1):
         name = layout.shot_name(index)
-        path = target.out / name
-        if path.is_file() and path.stat().st_size > 0:
+        if _usable_image(target.out / name):
             kept.append(name)
         else:
             missing.append(name)
     if missing:
         log.error(
-            "%s 以下截图不在磁盘上（%d/%d 张），不会写进边车：%s",
+            "%s 以下截图缺失或不是图片（%d/%d 张），不会写进边车：%s",
             _tag(target),
             len(missing),
             total,
