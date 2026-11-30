@@ -118,9 +118,20 @@ jobs:
       - name: Install Wails CLI
         shell: bash
         run: |
-          go install github.com/wailsapp/wails/v2/cmd/wails@latest
+          # 与 go.mod 里同一个版本，不用 @latest：CLI 决定产物布局（.exe 后缀、
+          # 目录结构、Info.plist 字段），同一份源码在不同日子打出不同的包，而差异
+          # 只出现在发布产物里 —— 本地怎么预演都复现不出来。
+          version="$(cd go && go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+          echo "wails CLI 版本：${version}"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
           # 所有带反斜杠的命令都写成块标量（run: |），YAML 双引号会处理转义。
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: 校验图标字体覆盖
+        # 字体是子集化的（整包 3.98 MB → 20 KB）。新增图标但忘了重新生成字体时，
+        # 浏览器不会报错，只会把 `person` 原样画成六个字母；把它变成一次构建失败。
+        # 重新生成：tools/subset-icons.py --from <全量字体> --write
+        run: uv run tools/subset-icons.py
 
       # 分支构建先写空清单：清单里的下载地址是 releases/download/<ref>，而
       # Release 只对 tag 存在。照抄 tag 的规则会生成一批 releases/download/main
@@ -238,7 +249,7 @@ jobs:
             echo "标准包顶层应只有 VideoLib/，实际出现：$stray" >&2
             exit 1
           fi
-          if printf '%s\n' "$names" | grep -q '^VideoLib/tools/'; then
+          if grep -q '^VideoLib/tools/' <<<"$names"; then
             echo "标准包里出现了 VideoLib/tools/" >&2
             exit 1
           fi

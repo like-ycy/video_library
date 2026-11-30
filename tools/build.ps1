@@ -104,22 +104,33 @@ else {
     Step '1/4 跳过 Python 组件（复用已有产物）'
 }
 
-if (Test-Path (Join-Path $Root 'tools\component.ps1')) {
-    Step '2/4 生成组件包'
-    & (Join-Path $Root 'tools\component.ps1') -Version $Version
-    if ($LASTEXITCODE -ne 0) { Die 'component.ps1 失败' }
+# 组件包与预构建钩子的产物都会被编译进 App（清单 embed、版本号），所以它们只在
+# 真的要编译时才有意义。-PackageOnly 复用已有的 App，这时再跑一遍钩子，只会让
+# 「源码里的清单/版本」和「二进制里的」分叉：打包脚本看不出差异，装出来的程序
+# 却带着另一份清单。
+if (-not $buildApp) {
+    Step '2/4 跳过组件包（-PackageOnly：沿用 App 内已编译的清单）'
+    Step '3/4 跳过预构建钩子（-PackageOnly）'
+    Note "版本号与组件清单都来自 go\build\bin 里那个已有的 App，-Version $Version 只影响归档名"
 }
 else {
-    Step '2/4 无组件包（模板 A）'
-}
+    if (Test-Path (Join-Path $Root 'tools\component.ps1')) {
+        Step '2/4 生成组件包'
+        & (Join-Path $Root 'tools\component.ps1') -Version $Version
+        if ($LASTEXITCODE -ne 0) { Die 'component.ps1 失败' }
+    }
+    else {
+        Step '2/4 无组件包（模板 A）'
+    }
 
-if (Test-Path (Join-Path $Root 'tools\prebuild.ps1')) {
-    Step '3/4 预构建钩子（tools\prebuild.ps1）'
-    & (Join-Path $Root 'tools\prebuild.ps1') -Version $Version
-    if ($LASTEXITCODE -ne 0) { Die 'prebuild.ps1 失败' }
-}
-else {
-    Step '3/4 无预构建钩子'
+    if (Test-Path (Join-Path $Root 'tools\prebuild.ps1')) {
+        Step '3/4 预构建钩子（tools\prebuild.ps1）'
+        & (Join-Path $Root 'tools\prebuild.ps1') -Version $Version
+        if ($LASTEXITCODE -ne 0) { Die 'prebuild.ps1 失败' }
+    }
+    else {
+        Step '3/4 无预构建钩子'
+    }
 }
 
 if ($buildApp) {

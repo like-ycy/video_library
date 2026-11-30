@@ -84,20 +84,30 @@ else
     step "1/4 跳过 Python 组件（复用已有产物）"
 fi
 
-# 组件包必须排在 wails build 之前：模板 B 会把「本平台的组件清单」编译进 App，
-# 而清单要从组件产物里读版本。生成清单的事放 tools/prebuild.sh，各仓库自定。
-if [[ -f "$ROOT/tools/component.sh" ]]; then
-    step "2/4 生成组件包"
-    bash "$ROOT/tools/component.sh" -v "$VERSION"
+# 组件包与预构建钩子的产物都会被编译进 App（清单 embed、版本号 ldflags），
+# 所以它们只在真的要编译时才有意义。--package-only 复用已有的 App，这时再跑一遍
+# 钩子，只会让「源码里的清单/版本」和「二进制里的」分叉：打包脚本看不出差异，
+# 装出来的程序却带着另一份清单。
+if [[ "$build_app" == 0 ]]; then
+    step "2/4 跳过组件包（--package-only：沿用 App 内已编译的清单）"
+    step "3/4 跳过预构建钩子（--package-only）"
+    note "版本号与组件清单都来自 go/build/bin 里那个已有的 App，-v ${VERSION} 只影响归档名"
 else
-    step "2/4 无组件包（模板 A）"
-fi
+    # 组件包必须排在 wails build 之前：模板 B 会把「本平台的组件清单」编译进 App，
+    # 而清单要从组件产物里读版本。生成清单的事放 tools/prebuild.sh，各仓库自定。
+    if [[ -f "$ROOT/tools/component.sh" ]]; then
+        step "2/4 生成组件包"
+        bash "$ROOT/tools/component.sh" -v "$VERSION"
+    else
+        step "2/4 无组件包（模板 A）"
+    fi
 
-if [[ -f "$ROOT/tools/prebuild.sh" ]]; then
-    step "3/4 预构建钩子（tools/prebuild.sh）"
-    bash "$ROOT/tools/prebuild.sh" -v "$VERSION"
-else
-    step "3/4 无预构建钩子"
+    if [[ -f "$ROOT/tools/prebuild.sh" ]]; then
+        step "3/4 预构建钩子（tools/prebuild.sh）"
+        bash "$ROOT/tools/prebuild.sh" -v "$VERSION"
+    else
+        step "3/4 无预构建钩子"
+    fi
 fi
 
 if [[ "$build_app" == 1 ]]; then

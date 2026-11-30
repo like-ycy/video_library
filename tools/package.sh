@@ -112,10 +112,11 @@ if [[ "$HAS_PYTHON" == 1 ]]; then
     # 模板 B：顶层是唯一目录 <PRODUCT>/，标准包与整包只差 tools/ 有没有。
     zip_top "$DIST" "$PRODUCT" "$asset_std"
     assert_zip_top "$asset_std" "$PRODUCT"
-    # 名单先落盘再判断：`unzip | grep -q` 里 grep 一命中就退出，unzip 被 SIGPIPE
-    # 顶死，pipefail 下整条管道算失败 —— 恰好会把「确实有问题」判成「没问题」。
+    # 用 here-string 而不是 `printf ... | grep -q`：后者 grep 一命中就退出，
+    # 写端被 SIGPIPE 顶死，pipefail 下整条管道算失败 —— 恰好会把「确实有问题」
+    # 判成「没问题」。名单越长越容易踩到（条目总量超过管道缓冲时）。
     names_std="$(unzip -Z1 "$asset_std")"
-    if printf '%s\n' "$names_std" | grep -q "^${PRODUCT}/tools/"; then
+    if grep -q "^${PRODUCT}/tools/" <<<"$names_std"; then
         die "标准包里出现了 tools/ —— 组件顺序被改乱了"
     fi
 else
@@ -128,27 +129,6 @@ else
     zip_top "$STAGE" "$top" "$asset_std"
     assert_zip_top "$asset_std" "$top"
 fi
-
-# ── 组件 ──────────────────────────────────────────────────────────────
-# 组件产物只有一个来源：Python 的 onedir 产物（PY_COMPONENT），或 third_party 下的
-# 预置二进制。两者在 dist 里都是「同名目录 + 目录内可执行文件」的形态。
-component_src() {
-    local c="$1"
-    if [[ -n "${PY_COMPONENT:-}" && "$c" == "$PY_COMPONENT" ]]; then
-        printf '%s' "$ROOT/python/build/pyi/dist/$PY_BUILD_NAME"
-    else
-        printf '%s' "$ROOT/third_party/$c/$HOST_OS-$HOST_ARCH"
-    fi
-}
-
-copy_component() {
-    local name="$1" src="$2"
-    [[ -e "$src" ]] || die "组件 $name 的产物不存在：$src"
-    mkdir -p "$STAGE/tools/$name"
-    # 拷「源目录的内容」而不是源目录本身：后者在目标已存在时会多出一层。
-    cp -R "$src"/. "$STAGE/tools/$name/"
-    note "组件：tools/$name/"
-}
 
 if [[ "$want_full" == 1 ]]; then
     if [[ "$HAS_PYTHON" != 1 ]]; then
@@ -176,7 +156,8 @@ if [[ "$want_full" == 1 ]]; then
         names_full="$(unzip -Z1 "$asset_full")"
         for c in $COMPONENTS $BUNDLED; do
             [[ -e "$STAGE/tools/$c" ]] || continue
-            printf '%s\n' "$names_full" | grep -q "^${PRODUCT}/tools/$c/" ||
+            # 同标准包那处：here-string 不经写端进程，grep 早退不会再顶出 141。
+            grep -q "^${PRODUCT}/tools/$c/" <<<"$names_full" ||
                 die "整包里缺少 tools/${c}/"
         done
     fi
