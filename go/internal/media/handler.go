@@ -77,7 +77,27 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, err := os.Open(full)
+	// safeJoin 只处理字符串：库内一个指向库外的符号链接仍然能被 os.Open 跟随，
+	// 于是「库根前缀」这个约束在真实文件系统上并不成立。真正的打开必须交给
+	// os.Root —— 它把解析范围锁在根之内，越界的链接会直接返回错误。
+	//
+	// 不用 EvalSymlinks + 再校验前缀：那是「先检查、再使用」，两步之间目标可以
+	// 被换掉；os.Root 没有这个窗口。
+	rootFS, err := os.OpenRoot(root)
+	if err != nil {
+		// 库根不可访问（被拔盘、权限变了）与文件不存在对外是同一件事。
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = rootFS.Close() }()
+
+	relPath, err := filepath.Rel(filepath.Clean(root), full)
+	if err != nil {
+		http.Error(w, "非法路径", http.StatusForbidden)
+		return
+	}
+
+	file, err := rootFS.Open(filepath.FromSlash(relPath))
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -108,6 +128,9 @@ func trimPrefix(urlPath string) (string, bool) {
 // 这里用两层防护 —— 先 path.Clean 掉上跳（"/"+rel 使结果始终落在根内），
 // 再校验前缀。单靠任何一层都不够：Clean 只处理已识别的形式，
 // 而前缀校验挡不住 Clean 之前就存在的语义歧义。
+//
+// 它只处理字符串，因此**不能**单独作为访问边界：库内的符号链接可以指向库外，
+// 而这里的结论是按路径文本算出来的。真正的约束在 ServeHTTP 里由 os.Root 完成。
 func safeJoin(root, rel string) (string, error) {
 	if rel == "" || strings.ContainsRune(rel, 0) {
 		return "", ErrBadPath
