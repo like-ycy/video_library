@@ -152,9 +152,10 @@ App 里最大的一件非代码资产是 Material Symbols 的**整包**可变字
 tools/subset-icons.py --from <全量>.woff2 --write
 ```
 
-（App 与 zip 的新体积待下次完整构建时实测后回填 §0 的表格；字体本身是 woff2，
-压缩后几乎没有再压缩空间，因此安装包应当同步减少约 3.9 MB。）
-
+实测（macOS arm64，`tools/package.sh --full`）：标准包 zip 由 v0.7.3 的 11.4 MB
+降到 **7.0 MB**；`VideoLib.app` 为 16 MB。字体本身是 woff2，压缩后几乎没有再压缩
+空间，所以减掉的 3.9 MB 几乎全额体现在下载量上。§0 的表格保留 v0.5.0 的历史测量，
+未回改 —— 两版之间还夹着组件瘦身，混在一起会看不出是哪一步的功劳。
 ---
 
 ## 3. 第二档：scraper 改为按需组件
