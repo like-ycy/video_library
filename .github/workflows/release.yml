@@ -33,7 +33,17 @@ on:
     tags:
       - "v*"
   # 手动触发用于冒烟验证：只传 artifact，不建 Release。
+  #
+  # package-only-smoke 会把「先用已有产物打包」这条路径也跑一遍（-Full 构建之后
+  # 再跑 --package-only），并核对 App 二进制哈希没变。这条路径本地没法预演
+  # （Windows 上没人装 pwsh，macOS 上 rm -rf 会被各种安全工具拦），而它恰恰是
+  # 「改了清单源文件却没重编 App」这类事故的入口，所以在 CI 里留一个开关。
   workflow_dispatch:
+    inputs:
+      package-only-smoke:
+        description: "额外验证 --package-only 复用打包路径"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -170,6 +180,43 @@ jobs:
           RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: .\tools\build.ps1 -Full -Version "${{ steps.ver.outputs.version }}"
+
+      # ── 复用打包冒烟（仅手动触发 + 打开开关时跑）──────────────────────────
+      # 目的只有一个：让 --package-only / -PackageOnly 这条「用已有 App 重新打包」
+      # 的路径真的被执行一次。它会跳过组件包与 prebuild 钩子 —— 那条分支平时没有
+      # 任何入口，改错了也看不出来。
+      #
+      # 断言用 App 二进制的哈希：复用打包不该重编产物，哈希变了说明它偷偷构建了。
+      # 之后的「断言整包结构 / 断言标准包」会接着检查这次重新生成的归档。
+      - name: 复用打包冒烟（macOS）
+        if: ${{ inputs.package-only-smoke && runner.os == 'macOS' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="go/build/bin/VideoLib.app/Contents/MacOS/VideoLib"
+          before="$(shasum -a 256 "$app" | cut -d' ' -f1)"
+          tools/build.sh --package-only --full -v "${{ steps.ver.outputs.version }}"
+          after="$(shasum -a 256 "$app" | cut -d' ' -f1)"
+          if [ "$before" != "$after" ]; then
+            echo "--package-only 重编了 App（哈希变了），它应当只复用已有产物" >&2
+            exit 1
+          fi
+          echo "复用打包通过：App 未重编，归档已按现有产物重新生成"
+
+      - name: 复用打包冒烟（Windows）
+        if: ${{ inputs.package-only-smoke && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $app = "go\build\bin\VideoLib.exe"
+          $before = (Get-FileHash $app -Algorithm SHA256).Hash
+          .\tools\build.ps1 -PackageOnly -Full -Version "${{ steps.ver.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) { throw 'build.ps1 -PackageOnly 失败' }
+          $after = (Get-FileHash $app -Algorithm SHA256).Hash
+          if ($before -ne $after) {
+            throw '-PackageOnly 重编了 App（哈希变了），它应当只复用已有产物'
+          }
+          Write-Host '复用打包通过：App 未重编，归档已按现有产物重新生成'
+
 
       # 结构断言：目录名或可执行名对不上时，用户那边表现为「未找到刮削器组件」，
       # 而构建日志一片绿 —— 所以必须在最终产物上真查一遍。
