@@ -28,29 +28,7 @@ func (a *App) initUpdates() {
 			a.updateReserved = true
 			return func() { a.scrapeMu.Lock(); a.updateReserved = false; a.scrapeMu.Unlock() }, nil
 		},
-		Quit: func() { wr.Quit(a.ctx) }, PickFile: func() (string, error) {
-			return wr.OpenFileDialog(a.ctx, wr.OpenDialogOptions{Title: "选择可执行文件"})
-		}, ToolNames: []string{"ffprobe"}, ReadTools: func() map[string]string {
-			a.mu.Lock()
-			defer a.mu.Unlock()
-			return map[string]string{"ffprobe": a.cfg.FFprobePath}
-		}, SaveTools: func(values map[string]string) error {
-			a.scrapeMu.Lock()
-			defer a.scrapeMu.Unlock()
-			if a.importing > 0 {
-				return errors.New("导入进行中，请结束后保存工具路径")
-			}
-			a.mu.Lock()
-			defer a.mu.Unlock()
-			cfg := a.cfg
-			cfg.FFprobePath = values["ffprobe"]
-			if err := cfg.Save(); err != nil {
-				return err
-			}
-			a.cfg = cfg
-			a.resolveFFprobe()
-			return nil
-		},
+		Quit: func() { wr.Quit(a.ctx) },
 		Components: []updatecore.Component{{ID: "scraper", Label: "Python 刮削器", Binary: "scraper", Protocol: 1, VersionArgs: []string{"version"}}}, Locate: func(id string) updatecore.Local {
 			a.mu.Lock()
 			p, src := a.resolveScraperLocked()
@@ -65,7 +43,7 @@ func (a *App) initUpdates() {
 			a.invalidateHealth()
 			a.emit("component:done", map[string]string{"name": id, "version": a.Updates.Managed(id).Version, "path": p})
 			return nil
-		}, LegacyMirror: a.cfg.ComponentMirror,
+		},
 	})
 	if recoveryErr != nil {
 		a.Updates.ReportRecoveryError(recoveryErr.Error())

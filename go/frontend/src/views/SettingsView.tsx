@@ -488,7 +488,6 @@ export function SettingsView({
                   <p className="text-muted">
                     关掉之后仍可使用已下载的组件与手动指定的路径，只是不再显示下载入口。
                   </p>
-                  <Button type="button" variant="secondary" onClick={() => void (window as any).openUpdateCenter?.()}>下载源与组件更新</Button>
                   <Button type="submit" disabled={saving}>
                     保存刮削器设置
                   </Button>
@@ -703,9 +702,7 @@ export function SettingsView({
                 App 版本：{appVersion || "0.1.0"} · 协议版本：1
               </p>
               <p>Go + Wails + React + Tailwind CSS</p>
-              <p className="text-muted">
-                <Button onClick={() => void (window as any).openUpdateCenter?.()}>打开更新中心</Button>
-              </p>
+              <p className="text-muted">启动后会自动检查更新，有可用版本时会弹出更新提示。</p>
             </CardContent>
           </Card>
         )}

@@ -63,7 +63,19 @@ def collect() -> tuple[list[str], list[str]]:
         text = path.read_text(encoding="utf-8")
         for pattern in PATTERNS:
             names.update(pattern.findall(text))
-        for match in re.finditer(r"<Icon\s+name=\{", text):
+        # name={...} 里若是三元表达式，图标名仍然是字符串字面量，可以收集；
+        # 收集不到（变量传值）才提示人工确认。
+        for match in re.finditer(r"<Icon\s+name=\{([^}]*)\}", text):
+            expr = match.group(1)
+            literals = []
+            for literal in re.finditer(r"""["']([a-z0-9_]+)["']""", expr):
+                # 跳过比较用的取值（preference === "light"），只留三元分支里的图标名。
+                if expr[: literal.start()].rstrip().endswith(("==", "!=")):
+                    continue
+                literals.append(literal.group(1))
+            if literals:
+                names.update(literals)
+                continue
             line = text.count("\n", 0, match.start()) + 1
             dynamic.append(f"{path.relative_to(ROOT)}:{line}")
     return sorted(names), dynamic

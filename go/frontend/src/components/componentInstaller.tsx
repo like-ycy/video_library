@@ -127,7 +127,7 @@ export function useComponentInstall(component: Component) {
     setProgress(null);
   }, [component.installing, component.progressDone, component.progressTotal]);
 
-  function install() { void (window as any).openUpdateCenter?.(); }
+  function install() { void (window as any).checkForUpdates?.(); }
 
   function remove() {
     setError("");
