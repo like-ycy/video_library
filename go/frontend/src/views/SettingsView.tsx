@@ -488,25 +488,7 @@ export function SettingsView({
                   <p className="text-muted">
                     关掉之后仍可使用已下载的组件与手动指定的路径，只是不再显示下载入口。
                   </p>
-                  <Label htmlFor="component-mirror">
-                    组件下载源（留空直连 GitHub）
-                  </Label>
-                  <Input
-                    id="component-mirror"
-                    value={config.componentMirror}
-                    placeholder="https://ghproxy.example/"
-                    onChange={(event) =>
-                      update("componentMirror", event.target.value)
-                    }
-                  />
-                  <p className="text-muted">
-                    填镜像前缀即可加速下载，例如 <span className="mono">https://ghproxy.example/</span>
-                    ，程序会在其后再拼上完整的 GitHub 地址。必须是 https。
-                  </p>
-                  <p className="text-muted">
-                    注意：清单与组件包都会从该地址取，也就是说，能否安装由它决定。
-                    只填你信任的镜像。
-                  </p>
+                  <Button type="button" variant="secondary" onClick={() => void (window as any).openUpdateCenter?.()}>下载源与组件更新</Button>
                   <Button type="submit" disabled={saving}>
                     保存刮削器设置
                   </Button>
@@ -722,7 +704,7 @@ export function SettingsView({
               </p>
               <p>Go + Wails + React + Tailwind CSS</p>
               <p className="text-muted">
-                当前请手动更新应用，自动更新尚未提供。
+                <Button onClick={() => void (window as any).openUpdateCenter?.()}>打开更新中心</Button>
               </p>
             </CardContent>
           </Card>

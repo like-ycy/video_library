@@ -2,8 +2,10 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
 	"log"
+	"os"
 	"runtime"
 
 	"github.com/wailsapp/wails/v2"
@@ -12,6 +14,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
 	"videolib/internal/media"
+	"videolib/internal/updatecore"
+	"videolib/internal/version"
 )
 
 // 仅嵌入 Vite 构建产物，避免分发源码和 node_modules。
@@ -20,6 +24,13 @@ import (
 var embeddedFrontend embed.FS
 
 func main() {
+	if updatecore.RunHelper() {
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println(version.Version)
+		return
+	}
 	app, err := NewApp()
 	if err != nil {
 		log.Fatalf("初始化失败：%v", err)
@@ -47,7 +58,7 @@ func main() {
 		},
 		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,
-		Bind:       []any{app},
+		Bind:       []any{app, app.Updates},
 	}
 
 	// macOS：用系统原生红绿灯（透明标题栏 + 内容铺满），避免无边框自绘按钮。

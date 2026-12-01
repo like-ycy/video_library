@@ -45,6 +45,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: publish-updates
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -143,6 +147,9 @@ jobs:
         # 重新生成：tools/subset-icons.py --from <全量字体> --write
         run: uv run tools/subset-icons.py
 
+      - name: Verify shared update core
+        run: node tools/verify-update-core.mjs
+
       # 分支构建先写空清单：清单里的下载地址是 releases/download/<ref>，而
       # Release 只对 tag 存在。照抄 tag 的规则会生成一批 releases/download/main
       # 的死地址 —— 包看着能装、点下去必然 404。
@@ -234,7 +241,8 @@ jobs:
           version="${{ steps.ver.outputs.version }}"
           suffix="${{ matrix.goos }}_${{ matrix.goarch }}"
           full="dist/release/videolib_${version}_full_${suffix}.zip"
-          comp="dist/release/scraper_${version}_${suffix}.zip"
+          scraper_version="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' python/src/scraper/_version.py)"
+          comp="dist/release/scraper_${scraper_version}_${suffix}.zip"
           meta="dist/release/scraper_meta_${suffix}.json"
           for f in "$full" "$comp" "$meta"; do
             test -f "$f" || { echo "缺少：$f"; ls -l dist/release; exit 1; }
@@ -416,7 +424,7 @@ jobs:
             # manifest.json 也纳入校验和。SHA256SUMS.txt 自身不纳入。
             # 用 ls + grep 而不是 find -printf：后者是 GNU 扩展，换 macOS runner
             # 或本地复跑就会报 unknown predicate。
-            LC_ALL=C ls -1 | grep -vx 'SHA256SUMS.txt' | sort | xargs sha256sum > SHA256SUMS.txt
+            sha256sum ./*.zip manifest.json > SHA256SUMS.txt
             echo "SHA256SUMS:"
             cat SHA256SUMS.txt
           )
@@ -449,3 +457,9 @@ jobs:
               --title "videolib $GITHUB_REF_NAME" \
               --generate-notes
           fi
+
+      - name: Publish signed update catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: node tools/publish-updates.mjs "$GITHUB_REF_NAME"

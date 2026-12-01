@@ -127,18 +127,7 @@ export function useComponentInstall(component: Component) {
     setProgress(null);
   }, [component.installing, component.progressDone, component.progressTotal]);
 
-  function install() {
-    setError("");
-    setInstalling(true);
-    // 先给 0/0：下载开始前的「解析清单」阶段也要有反馈，否则点下去没反应。
-    setProgress({ done: 0, total: 0 });
-    // 后端立即返回，结果走事件；这里只拦「连后台任务都没起来」的情况。
-    call("InstallComponent", name).catch((err) => {
-      setInstalling(false);
-      setProgress(null);
-      setError(String(err));
-    });
-  }
+  function install() { void (window as any).openUpdateCenter?.(); }
 
   function remove() {
     setError("");

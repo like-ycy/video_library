@@ -22,6 +22,7 @@ import (
 	"videolib/internal/player"
 	"videolib/internal/probe"
 	"videolib/internal/scraper"
+	"videolib/internal/updatecore"
 )
 
 // 推给前端的事件名。前端按这些名字订阅，属于对外契约的一部分。
@@ -55,6 +56,10 @@ const healthCacheTTL = 30 * time.Second
 // 任何实际业务逻辑都应落在 internal/ 下 —— 绑定层一旦开始写业务，它就会
 // 迅速变成什么都往里塞的地方。
 type App struct {
+	Updates        *updatecore.Service
+	updateReserved bool
+	importing      int
+
 	ctx context.Context
 
 	mu     sync.Mutex
@@ -117,6 +122,7 @@ func NewApp() (*App, error) {
 		logRing:    make([]string, 0, logRingSize),
 		components: newComponentService(),
 	}
+	app.initUpdates()
 	app.mu.Lock()
 	ffprobePath := app.resolveFFprobe()
 	app.mu.Unlock()
@@ -128,8 +134,8 @@ func NewApp() (*App, error) {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	updatecore.Start(a.Updates)
 	a.rebuildRunner()
-	a.cleanupComponents()
 
 	stream, err := media.StartStreamServer(a.ResolveLibraryRoot)
 	if err != nil {
@@ -143,6 +149,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(context.Context) {
+	updatecore.Close(a.Updates)
 	a.scrapeMu.Lock()
 	if a.scrapeCancel != nil {
 		a.scrapeCancel()
@@ -600,6 +607,14 @@ func (a *App) ScanLibrary(libraryID string) (ScanResultDTO, error) {
 
 // ImportLibrary 把视频库同步进索引（可重跑的幂等操作）。
 func (a *App) ImportLibrary(libraryID string) (index.ImportStats, error) {
+	a.scrapeMu.Lock()
+	if a.updateReserved {
+		a.scrapeMu.Unlock()
+		return index.ImportStats{}, errors.New("更新正在应用，请稍候")
+	}
+	a.importing++
+	a.scrapeMu.Unlock()
+	defer func() { a.scrapeMu.Lock(); a.importing--; a.scrapeMu.Unlock() }()
 	ref, ok := a.cfgAt(libraryID)
 	if !ok {
 		return index.ImportStats{}, fmt.Errorf("未找到视频库：%s", libraryID)
@@ -619,6 +634,14 @@ func (a *App) ImportLibrary(libraryID string) (index.ImportStats, error) {
 //
 // 「先扫描、再清空」的顺序由 index.Rebuild 保证：扫描失败时旧索引一行都不动。
 func (a *App) RebuildIndex(libraryID string) (index.ImportStats, error) {
+	a.scrapeMu.Lock()
+	if a.updateReserved {
+		a.scrapeMu.Unlock()
+		return index.ImportStats{}, errors.New("更新正在应用，请稍候")
+	}
+	a.importing++
+	a.scrapeMu.Unlock()
+	defer func() { a.scrapeMu.Lock(); a.importing--; a.scrapeMu.Unlock() }()
 	ref, ok := a.cfgAt(libraryID)
 	if !ok {
 		return index.ImportStats{}, fmt.Errorf("未找到视频库：%s", libraryID)
@@ -639,6 +662,10 @@ func (a *App) RebuildIndex(libraryID string) (index.ImportStats, error) {
 // 调用方必须在真正开跑之前调用它，并且失败路径要把占用还回去。
 func (a *App) reserveScrape() error {
 	a.scrapeMu.Lock()
+	if a.updateReserved {
+		a.scrapeMu.Unlock()
+		return errors.New("更新正在应用，请稍候")
+	}
 	defer a.scrapeMu.Unlock()
 	if len(a.installs) > 0 {
 		return errors.New("正在下载组件，完成之后再开始刮削")
@@ -668,6 +695,10 @@ func (a *App) releaseScrape() {
 // action 只用于报错文案（「下载或更新」「卸载」），不参与判断。
 func (a *App) reserveComponentChange(name, action string) error {
 	a.scrapeMu.Lock()
+	if a.updateReserved {
+		a.scrapeMu.Unlock()
+		return errors.New("更新正在应用，请稍候")
+	}
 	defer a.scrapeMu.Unlock()
 	if a.scraping {
 		return fmt.Errorf("刮削进行中，结束之后再%s组件", action)

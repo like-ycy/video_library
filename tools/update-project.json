@@ -1,0 +1,13 @@
+{
+  "project": "video_library",
+  "repo": "like-ycy/video_library",
+  "slug": "videolib",
+  "product": "VideoLib",
+  "exe": "VideoLib",
+  "wrapped": true,
+  "minApp": "0.10.0",
+  "components": {
+    "scraper": "scraper"
+  },
+  "publicKey": "g8sly1PHoWUU0ObV82lEL72vwEFKAQVqs2AgQVJKA8o="
+}

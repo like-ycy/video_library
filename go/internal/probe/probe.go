@@ -17,7 +17,7 @@ import (
 	"strings"
 
 	"videolib/internal/spawn"
-	"videolib/internal/toolpath"
+	"videolib/internal/updatecore"
 )
 
 // ErrNotAvailable 表示没有可用的 ffprobe。
@@ -122,50 +122,11 @@ func Locate(configured string) string {
 // 所以 toolpath 那套相对可执行文件向上探测的规则找不到它。让它排在显式配置
 // 之后、随包之前 —— 显式配置永远是最强意图，而组件是用户主动装的新版本。
 func LocateWith(configured string, preferred ...string) string {
-	if configured != "" {
-		if _, err := exec.LookPath(configured); err == nil {
-			return configured
-		}
-		// 配置过但已失效（卸载、换盘符、手输错）。报出来再走自动探测：
-		// 直接返回它，对外只会表现为「时长一直读不出来」，看不出跟配置项有关。
-		log.Printf("警告：配置的 ffprobe 路径 %s 不可用，转为自动探测", configured)
+	p, err := updatecore.ResolveTool("ffprobe", configured)
+	if err != nil {
+		log.Printf("%v", err)
 	}
-	for _, candidate := range preferred {
-		if candidate == "" {
-			continue
-		}
-		if _, err := exec.LookPath(candidate); err == nil {
-			return candidate
-		}
-	}
-	name := toolpath.Name("ffprobe")
-
-	for _, rel := range [][]string{
-		{"tools", "ffprobe", name},
-		toolpath.DevRel("tools", "ffprobe", name),
-	} {
-		if found := toolpath.Find(rel...); found != "" {
-			return found
-		}
-	}
-
-	candidates := []string{
-		// CWD 是分发目录（从 dist/VideoLib 里直接启动）
-		filepath.Join("tools", "ffprobe", name),
-		// CWD 是仓库根（开发时直接从仓库根启动进程）
-		filepath.Join(append([]string{"dist", toolpath.ProductDir}, "tools", "ffprobe", name)...),
-	}
-	for _, candidate := range candidates {
-		if abs, err := filepath.Abs(candidate); err == nil {
-			if _, statErr := exec.LookPath(abs); statErr == nil {
-				return abs
-			}
-		}
-	}
-	if found, err := exec.LookPath(name); err == nil {
-		return found
-	}
-	return ""
+	return p
 }
 
 type ffprobeOutput struct {
