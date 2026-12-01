@@ -182,3 +182,7 @@ Get-Content $sumPath
 Step '完成'
 Note "分发目录：$Stage"
 Note "归档目录：$Rel"
+
+# 与 build.ps1 同理：成功要有一个确定的退出码，不能依赖 $LASTEXITCODE
+# （脚本里可能一条原生命令都没有，它是 $null）。
+exit 0

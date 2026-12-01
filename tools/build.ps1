@@ -173,3 +173,9 @@ if ($Full) {
 else {
     & $pkg -Version $Version
 }
+
+# 成功必须显式收尾。$LASTEXITCODE 只反映「最后一条原生命令」，而成功路径上可能
+# 一条原生命令都没跑（-PackageOnly 就是），此时它是 $null，调用方用
+# `$LASTEXITCODE -ne 0` 判断会把成功读成失败；GitHub 的 pwsh 包装器则直接拿它
+# 当这一步的退出码。exit 0 让「成功」有一个确定的表示。
+exit 0

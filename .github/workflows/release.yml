@@ -210,12 +210,19 @@ jobs:
           $app = "go\build\bin\VideoLib.exe"
           $before = (Get-FileHash $app -Algorithm SHA256).Hash
           .\tools\build.ps1 -PackageOnly -Full -Version "${{ steps.ver.outputs.version }}"
-          if ($LASTEXITCODE -ne 0) { throw 'build.ps1 -PackageOnly 失败' }
+          # 判 $? 而不是 $LASTEXITCODE：后者只反映「最后一条原生命令」，而这些
+          # 脚本里可能一条原生命令都没跑，此时它是 $null —— `$null -ne 0` 为真，
+          # 成功也会被当成失败。$? 反映的才是「这条命令本身有没有出错」。
+          if (-not $?) {
+            throw 'build.ps1 -PackageOnly 失败'
+          }
           $after = (Get-FileHash $app -Algorithm SHA256).Hash
           if ($before -ne $after) {
             throw '-PackageOnly 重编了 App（哈希变了），它应当只复用已有产物'
           }
           Write-Host '复用打包通过：App 未重编，归档已按现有产物重新生成'
+          # 显式收尾：GitHub 的 pwsh 包装器会用 $LASTEXITCODE 决定这一步的退出码。
+          exit 0
 
 
       # 结构断言：目录名或可执行名对不上时，用户那边表现为「未找到刮削器组件」，
