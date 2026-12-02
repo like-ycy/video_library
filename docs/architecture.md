@@ -642,7 +642,7 @@ job，两个文件的事件会互相覆盖，于是边车 JSON 里记下的是**
 | `downloader.py` | 复用一条 `httpx.Client`；重试与超时；图片写盘 + 写完立即复核（存在且大小相符） |
 | `sites/base.py` | `Site` 抽象：`BrowserSite`（`search_url` / `pick_detail_url` / `parse_detail`）与 `HttpSite`（`locate` / `parse_detail`），外加 `requires_browser` 与 `cover_name` 两个声明 |
 | `sites/javlibrary.py` | 现 `generate.py` 的 `search_detail_url` / `parse_detail` 逻辑迁入，含 `/cn/jav` 链接选择、`previewthumbs` 解析、图片地址统一 `urljoin` 补全（绝对 / `//` / `/imgs` 三种形态都要认） |
-| `sites/javranking.py` | 纯 HTTP 站点：读 `/zh-hans/search-index.json`（约 18MB / 33k 条，按 ETag 缓存在数据目录）把番号换成数字 videoId，再取详情页解析。JSON-LD（`@type` 是 `Movie`）优先、DOM 兜底；封面只给 WebP，截图取其 `a[href]` 原图（800×534 一档，比 javlibrary 的缩略图大） |
+| `sites/javranking.py` | 纯 HTTP 站点：读 `/zh-hans/search-index.json`（约 18MB / 65k 条，按 ETag 缓存在数据目录）把番号换成数字 videoId，再取详情页解析。兼容 v1 对象与 v3 的 `cols` + 数组格式；先校验再写缓存，非空索引解析不到番号时明确报错。JSON-LD（`@type` 是 `Movie`）优先、DOM 兜底；封面只给 WebP，截图取其 `a[href]` 原图（800×534 一档，比 javlibrary 的缩略图大） |
 | `models.py` | `VideoMeta` dataclass，字段与 §7.2 的边车 JSON 一一对应（但不负责落盘） |
 | `layout.py` | 依据 `job.out` 建目录、定文件名（`cover.jpg` / `images/N.jpg`） |
 
