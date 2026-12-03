@@ -702,7 +702,7 @@ export function SettingsView({
                 App 版本：{appVersion || "0.1.0"} · 协议版本：1
               </p>
               <p>Go + Wails + React + Tailwind CSS</p>
-              <p className="text-muted">启动后会自动检查更新，有可用版本时会弹出更新提示。</p>
+              <p className="text-muted">启动后自动检查更新，有可用版本会弹窗询问是否更新；直连和镜像都失败时会弹窗提醒手动处理。</p>
             </CardContent>
           </Card>
         )}

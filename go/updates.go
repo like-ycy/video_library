@@ -29,6 +29,11 @@ func (a *App) initUpdates() {
 			return func() { a.scrapeMu.Lock(); a.updateReserved = false; a.scrapeMu.Unlock() }, nil
 		},
 		Quit: func() { wr.Quit(a.ctx) },
+		Notify: func(title, message string) {
+			if a.ctx != nil {
+				_, _ = wr.MessageDialog(a.ctx, wr.MessageDialogOptions{Type: wr.WarningDialog, Title: title, Message: message})
+			}
+		},
 		Components: []updatecore.Component{{ID: "scraper", Label: "Python 刮削器", Binary: "scraper", Protocol: 1, VersionArgs: []string{"version"}}}, Locate: func(id string) updatecore.Local {
 			a.mu.Lock()
 			p, src := a.resolveScraperLocked()
