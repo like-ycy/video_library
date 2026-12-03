@@ -28,7 +28,8 @@ func (a *App) initUpdates() {
 			a.updateReserved = true
 			return func() { a.scrapeMu.Lock(); a.updateReserved = false; a.scrapeMu.Unlock() }, nil
 		},
-		Quit: func() { wr.Quit(a.ctx) },
+		Quit:      func() { wr.Quit(a.ctx) },
+		Refreshed: func() { a.emit("component:refreshed", map[string]any{}) },
 		Notify: func(title, message string) {
 			if a.ctx != nil {
 				_, _ = wr.MessageDialog(a.ctx, wr.MessageDialogOptions{Type: wr.WarningDialog, Title: title, Message: message})
