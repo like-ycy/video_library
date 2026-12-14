@@ -13,9 +13,11 @@
   --control: var(--control-h);
 
   /* 窗口与页面布局常量（仅本应用使用） */
-  --sidebar-w: 240px;
-  --titlebar-h: 40px;
-  --actor-panel-w: 220px;
+  --sidebar-w: clamp(180px, 15vw, 220px);
+  --titlebar-h: 60px;
+  --actor-panel-w: clamp(166px, 14vw, 215px);
+  --page-pad: clamp(16px, 1.7vw, 28px);
+  --library-accent: var(--color-primary);
 
   /* 字号阶梯：12 / 14 / 16 三档 + 页面级标题 */
   --fs-xs: 12px;
@@ -29,4 +31,8 @@
   /* 字体：正文与标题转发公共包字体栈；--font-mono 由公共包唯一定义 */
   --font-body: var(--font-sans);
   --font-title: var(--font-sans);
+}
+
+.dark {
+  --library-accent: var(--color-primary-hover);
 }

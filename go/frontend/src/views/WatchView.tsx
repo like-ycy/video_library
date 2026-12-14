@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -12,7 +15,12 @@ import { call } from "../api";
 import { useFeedback } from "../feedback";
 import { useTasks } from "../tasks";
 import type { Library, Video } from "../types";
-import { EmptyState, PageHeader, RefreshButton } from "../components/shell";
+import {
+  EmptyState,
+  Icon,
+  PageHeader,
+  RefreshButton,
+} from "../components/shell";
 import { VideoCard } from "../components/card";
 
 const PAGE_SIZE = 120;
@@ -39,7 +47,6 @@ export function WatchView({
   const [genres, setGenres] = useState<string[]>([]);
   const [actor, setActor] = useState("");
   const [actorSearch, setActorSearch] = useState("");
-  const [search, setSearch] = useState(keyword);
   const [query, setQuery] = useState(keyword);
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [favorite, setFavorite] = useState(false);
@@ -61,21 +68,21 @@ export function WatchView({
   const effSort = forceFanha ? "fanha" : sort;
   const effDesc = forceFanha ? false : desc;
   // 演员名按名称正序（中文按拼音，数字段按数值）。
-  const sortedActors = [...actors].sort((a, b) =>
-    a.actress.localeCompare(b.actress, "zh-Hans-CN", { numeric: true }),
+  const sortedActors = useMemo(
+    () =>
+      [...actors].sort((a, b) =>
+        a.actress.localeCompare(b.actress, "zh-Hans-CN", { numeric: true }),
+      ),
+    [actors],
+  );
+  const actorKeyword = actorSearch.trim().toLowerCase();
+  const visibleActors = sortedActors.filter((a) =>
+    a.actress.toLowerCase().includes(actorKeyword),
   );
   useEffect(() => {
-    setSearch(keyword);
     setQuery(keyword);
     setPage(1);
   }, [keyword]);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [search]);
   useEffect(() => {
     let active = true;
     if (!library?.available) return;
@@ -162,6 +169,14 @@ export function WatchView({
     refreshToken,
     task.indexVersion,
   ]);
+  function chooseActor(name: string) {
+    setActor(name);
+    setPage(1);
+  }
+  function changeGenres(next: string[]) {
+    setSelectedGenres(next);
+    setPage(1);
+  }
   const title = mode === "actresses" ? "演员" : "全部影片";
   if (!library)
     return (
@@ -187,10 +202,14 @@ export function WatchView({
       </div>
     );
   return (
-    <div className="page">
+    <div className="page watch-page">
       <PageHeader
-        title={title}
-        sub={`共 ${total} 条 · ${actors.length} 位演员`}
+        title={actor || title}
+        sub={
+          actor || query || selectedGenres.length || favorite
+            ? `共 ${total} 部影片`
+            : `共 ${total} 部影片 · ${actors.length} 位演员`
+        }
       >
         <RefreshButton
           onClick={() => {
@@ -203,6 +222,8 @@ export function WatchView({
           <Button
             variant="secondary"
             size="sm"
+            aria-expanded={showActors}
+            aria-controls="actor-panel"
             onClick={() => setShowActors((value) => !value)}
           >
             {showActors ? "隐藏演员栏" : "显示演员栏"}
@@ -210,80 +231,74 @@ export function WatchView({
         )}
       </PageHeader>
       <div className={`watch-root${showActors ? "" : " hide-actors"}`}>
-        <aside className="actor-panel">
+        <aside className="actor-panel" id="actor-panel" aria-label="演员列表">
           <div className="actor-panel-head">
+            <Icon name="search" />
             <Input
+              className="pl-8"
               aria-label="搜索演员"
-              placeholder="搜索演员…"
+              placeholder="搜索演员"
               value={actorSearch}
               onChange={(e) => setActorSearch(e.target.value)}
             />
           </div>
           <div className="actor-list">
-            <Button
-              variant={actor === "" ? "default" : "ghost"}
-              className="w-full justify-between"
-              onClick={() => {
-                setActor("");
-                setPage(1);
-              }}
+            <button
+              type="button"
+              aria-pressed={!actor}
+              onClick={() => chooseActor("")}
             >
-              全部演员<span>{actors.length}位</span>
-            </Button>
-            {sortedActors
-              .filter((a) =>
-                a.actress.toLowerCase().includes(actorSearch.toLowerCase()),
-              )
-              .map((a) => (
-                <Button
-                  key={a.actress}
-                  variant={actor === a.actress ? "default" : "ghost"}
-                  className="w-full justify-between"
-                  title={a.missing ? `缺失 ${a.missing} 个文件` : a.actress}
-                  onClick={() => {
-                    setActor(a.actress);
-                    setPage(1);
-                  }}
+              <span className="actor-avatar">
+                <Icon name="person" />
+              </span>
+              全部演员
+              <span className="actor-count">{actors.length} 位</span>
+            </button>
+            {actorKeyword && !visibleActors.length && (
+              <p className="p-3 text-xs text-muted">没有匹配的演员</p>
+            )}
+            {visibleActors.map((a) => (
+              <button
+                type="button"
+                key={a.actress}
+                aria-pressed={actor === a.actress}
+                title={
+                  a.missing
+                    ? `${a.actress} · 缺失 ${a.missing} 个文件`
+                    : a.actress
+                }
+                onClick={() => chooseActor(a.actress)}
+              >
+                <span
+                  className="actor-avatar"
+                  aria-hidden="true"
+                  data-tone={(a.actress.codePointAt(0) ?? 0) % 4}
                 >
-                  <span className="truncate">{a.actress}</span>
-                  <span>{a.total}部</span>
-                </Button>
-              ))}
+                  {Array.from(a.actress)[0]}
+                </span>
+                <span className="truncate">{a.actress}</span>
+                <span className="actor-count">{a.total} 部</span>
+              </button>
+            ))}
           </div>
         </aside>
         <div className="watch-main">
           <div className="filters">
-            <Input
-              className="w-[220px]"
-              aria-label="搜索番号或标题"
-              placeholder="搜索番号或标题"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+            <GenreFilter
+              genres={genres}
+              selected={selectedGenres}
+              onChange={changeGenres}
             />
-            {genres.slice(0, 20).map((g) => (
-              <Button
-                key={g}
-                size="sm"
-                variant={selectedGenres.includes(g) ? "default" : "secondary"}
-                onClick={() => {
-                  setSelectedGenres((old) =>
-                    old.includes(g) ? old.filter((v) => v !== g) : [...old, g],
-                  );
-                  setPage(1);
-                }}
-              >
-                {g}
-              </Button>
-            ))}
-            <span className="spacer" />
             <Button
               size="sm"
               variant={favorite ? "default" : "secondary"}
+              aria-pressed={favorite}
               onClick={() => {
                 setFavorite((v) => !v);
                 setPage(1);
               }}
             >
+              <Icon name="favorite" fill={favorite} />
               仅收藏
             </Button>
             <Select
@@ -297,7 +312,7 @@ export function WatchView({
               <SelectTrigger
                 aria-label="排序"
                 title={forceFanha ? "已选择演员，固定按番号正序" : undefined}
-                className="w-[150px]"
+                className="w-[112px]"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -327,6 +342,7 @@ export function WatchView({
                 setPage(1);
               }}
             >
+              <span aria-hidden="true">{desc ? "↓" : "↑"}</span>
               {desc ? "降序" : "升序"}
             </Button>
           </div>
@@ -335,7 +351,7 @@ export function WatchView({
               查询失败：{error}
             </p>
           )}
-          <div className="video-grid">
+          <div className="video-grid" aria-busy={loading}>
             {items.map((item) => (
               <VideoCard key={item.id} item={item} onOpen={onOpen} />
             ))}
@@ -348,20 +364,102 @@ export function WatchView({
               </EmptyState>
             )}
           </div>
-          <div className="load-more">
-            {loading
-              ? "加载中…"
-              : items.length < total && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => setPage((n) => n + 1)}
-                  >
-                    加载更多（{items.length} / {total}）
-                  </Button>
-                )}
-          </div>
+          {(loading || items.length < total) && (
+            <div className="load-more">
+              {loading ? (
+                "加载中…"
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => setPage((n) => n + 1)}
+                >
+                  加载更多（{items.length} / {total}）
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function GenreFilter({
+  genres,
+  selected,
+  onChange,
+}: {
+  genres: string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const chip = (genre: string) => {
+    const active = selected.includes(genre);
+    return (
+      <button
+        key={genre}
+        type="button"
+        className="genre-chip"
+        title={genre}
+        aria-pressed={active}
+        onClick={() =>
+          onChange(
+            active ? selected.filter((g) => g !== genre) : [...selected, genre],
+          )
+        }
+      >
+        {genre}
+      </button>
+    );
+  };
+  return (
+    <div className="genre-filter">
+      <button
+        type="button"
+        className="genre-chip"
+        aria-pressed={!selected.length}
+        onClick={() => onChange([])}
+      >
+        全部
+      </button>
+      {genres.slice(0, 5).map(chip)}
+      {genres.length > 0 && (
+        <Popover>
+          <PopoverTrigger
+            className="genre-more"
+            title={selected.join("、") || "查看所有分类"}
+          >
+            {selected.length ? `已选 ${selected.length} 类` : "更多分类"}
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="m4 6 4 4 4-4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                fill="none"
+                strokeLinecap="round"
+              />
+            </svg>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="w-[380px] max-w-[90vw]"
+            aria-label="影片分类"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <strong>影片分类 · 同时匹配所选分类</strong>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!selected.length}
+                onClick={() => onChange([])}
+              >
+                清空分类
+              </Button>
+            </div>
+            <div className="genre-list">{genres.map(chip)}</div>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

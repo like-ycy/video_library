@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 186" width="360" height="186" fill="none">
+  <defs>
+    <linearGradient id="blue" x1=".25" x2=".8" y2="1">
+      <stop stop-color="#b4ddff"/><stop offset=".44" stop-color="#589eff"/><stop offset="1" stop-color="#214be7"/>
+    </linearGradient>
+    <linearGradient id="white" x2=".1" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#aed5ff"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".5" y2="1">
+      <stop stop-color="#bcb7ff"/><stop offset="1" stop-color="#6a5bef"/>
+    </linearGradient>
+    <filter id="shadow" x="-.6" y="-.6" width="2.2" height="2.2">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#153bbf" flood-opacity=".27"/>
+    </filter>
+    <filter id="soft" x="-.4" y="-2" width="1.8" height="5"><feGaussianBlur stdDeviation="5"/></filter>
+    <path id="spark" d="M 0,-10 C 1,-3 3,-1 10,0 C 3,1 1,3 0,10 C -1,3 -3,1 -10,0 C -3,-1 -1,-3 0,-10Z"/>
+    <g id="film">
+      <rect width="94" height="126" rx="11" stroke="url(#white)" stroke-width="2"/>
+      <path d="M 9,12 V 114 M 85,12 V 114" stroke="white" stroke-opacity=".68" stroke-width="6" stroke-dasharray="7 9" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <ellipse cx="180" cy="103" rx="153" ry="46" transform="rotate(-9 180 103)" stroke="#7d9eff" stroke-dasharray="3 5" opacity=".7"/>
+  <ellipse cx="179" cy="163" rx="104" ry="8" fill="#457bff" opacity=".27" filter="url(#soft)"/>
+  <use href="#spark" x="65" y="48" fill="#6897ff"/>
+  <use href="#spark" transform="translate(301 120) scale(.68)" fill="#4776fa"/>
+  <circle cx="288" cy="41" r="4" fill="#88afff"/>
+  <circle cx="55" cy="113" r="3.5" fill="#8dbfff"/>
+  <g filter="url(#shadow)">
+    <g transform="translate(77 61) rotate(-16) scale(.8)">
+      <use href="#film" fill="url(#violet)"/>
+      <circle cx="35" cy="43" r="8" fill="white" opacity=".7"/>
+      <path d="M 18,86 L 37,59 L 50,75 L 76,47 V 106 H 18Z" fill="white" opacity=".45"/>
+    </g>
+    <g transform="translate(211 38) rotate(16) scale(.8)">
+      <use href="#film" fill="url(#blue)"/>
+      <path d="M 20,81 L 31,44 L 42,67 L 66,25 L 76,60 V 109 H 20Z" fill="white" opacity=".55"/>
+    </g>
+    <g transform="translate(126 16) scale(1.13)">
+      <use href="#film" fill="url(#blue)"/>
+      <path d="M 16,2 H 80 V 59 Q 48,69 16,105Z" fill="white" opacity=".11"/>
+      <circle cx="47" cy="64" r="24" fill="#1e43c8" opacity=".36"/>
+      <circle cx="47" cy="62" r="24" fill="url(#white)" stroke="white"/>
+      <path d="M 40,51 Q 40,48 43,50 L 60,60 Q 63,62 60,64 L 43,74 Q 40,76 40,73Z" fill="#316df6"/>
+    </g>
+  </g>
+</svg>

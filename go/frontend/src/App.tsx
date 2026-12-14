@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "xwang-ui";
 import { call } from "./api";
+import appIcon from "../../build/appicon.png";
 import { FeedbackProvider, useFeedback } from "./feedback";
 import { TaskProvider, useTasks } from "./tasks";
 import {
@@ -54,6 +55,13 @@ function Application() {
   const { run, notify } = useFeedback();
   const { task } = useTasks();
   const library = libraries.find((lib) => lib.id === libraryId);
+  const browsing = route === "actresses" || route === "movies";
+  // 影片页的即时搜索和全局快捷键共用一个输入框。其它页面仍在提交时跳转。
+  useEffect(() => {
+    if (!browsing) return;
+    const timer = window.setTimeout(() => setKeyword(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [browsing, search]);
   const refreshLibraries = useCallback(async () => {
     const libs = (await call("ListLibraries")) ?? [];
     setLibraries(libs);
@@ -156,11 +164,11 @@ function Application() {
     setDetail({ item, play, libraryId });
   const commitSearch = (value: string) => {
     setKeyword(value.trim());
-    if (!["actresses", "movies"].includes(route)) navigate("movies");
+    if (!browsing) navigate("movies");
   };
   const viewKey = `${libraryId}:${route}`;
   let content;
-  if (route === "actresses" || route === "movies")
+  if (browsing)
     content = (
       <WatchView
         key={viewKey}
@@ -217,8 +225,8 @@ function Application() {
       <header className="titlebar">
         <div className="titlebar-left">
           <div className="brand-block">
+            <img src={appIcon} width="32" height="32" alt="" />
             <span className="brand-name">视频库</span>
-            <span className="brand-version mono">{appVersion || "0.1.0"}</span>
           </div>
           <span className="titlebar-sep" />
           <div className="library-select-wrap">
@@ -228,7 +236,11 @@ function Application() {
               disabled={!libraries.length}
               onValueChange={selectLibrary}
             >
-              <SelectTrigger variant="bare" aria-label="选择视频库">
+              <SelectTrigger
+                variant="bare"
+                aria-label="选择视频库"
+                title={library?.root}
+              >
                 <SelectValue placeholder="尚未添加视频库" />
               </SelectTrigger>
               <SelectContent>
@@ -252,26 +264,44 @@ function Application() {
             <Input
               ref={searchRef}
               aria-label="全局搜索"
-              placeholder="搜索番号、演员、片名…"
+              placeholder="搜索番号或片名…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              onBlur={() => commitSearch(search)}
-              // 左右留出图标与 Ctrl+K 角标的位置；pl/pr 会盖掉组件内置的 px-2.5
-              className="pl-8 pr-14"
+              onBlur={() => {
+                if (browsing || search.trim()) commitSearch(search);
+              }}
+              className="rounded-card pl-9 pr-16"
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
                 if (event.key === "Enter") commitSearch(search);
                 if (event.key === "Escape") {
                   setSearch("");
-                  commitSearch("");
+                  setKeyword("");
                 }
               }}
             />
-            <kbd>Ctrl+K</kbd>
+            {search ? (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                className="clear-search"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSearch("");
+                  setKeyword("");
+                  searchRef.current?.focus();
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            ) : (
+              <kbd>{platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd>
+            )}
           </div>
         </div>
         <div className="titlebar-right">
           <Button
-            size="sm"
+            className="rounded-card"
             disabled={!libraryId || task.running}
             onClick={() =>
               void run("扫描失败", async () => {
@@ -288,8 +318,8 @@ function Application() {
             立即扫描
           </Button>
           <Button
-            variant="secondary"
-            size="icon-sm"
+            variant="ghost"
+            size="icon"
             title={themeTitle}
             aria-label={themeTitle}
             onClick={() => cycleTheme()}
@@ -304,6 +334,7 @@ function Application() {
               }
             />
           </Button>
+          {appVersion && <span className="brand-version">{appVersion}</span>}
           {platform !== "darwin" && (
             <div className="win-ctl-group">
               <button
@@ -345,9 +376,9 @@ function Application() {
               <div className="nav-group" key={group.id}>
                 <div className="nav-group-label">{group.label}</div>
                 {group.items.map((item) => (
-                  <Button
-                    variant="ghost"
-                    className={`nav-item justify-start${route === item.id ? " active" : ""}`}
+                  <button
+                    type="button"
+                    className="nav-item"
                     key={item.id}
                     aria-current={route === item.id ? "page" : undefined}
                     onClick={() => navigate(item.id)}
@@ -362,7 +393,7 @@ function Application() {
                     {item.id === "continue" && continueCount > 0 && (
                       <span className="nav-badge">{continueCount}</span>
                     )}
-                  </Button>
+                  </button>
                 ))}
               </div>
             ))}

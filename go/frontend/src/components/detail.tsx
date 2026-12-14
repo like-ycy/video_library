@@ -12,13 +12,14 @@ import { call } from "../api";
 import { useFeedback } from "../feedback";
 import {
   formatDate,
-  formatDuration,
+  formatTimecode,
   formatPosition,
   formatSize,
   joinOrDash,
 } from "../format.js";
 import type { Video } from "../types";
 import { Icon } from "./shell";
+import { Cover } from "./card";
 
 const SAVE_INTERVAL_MS = 10_000;
 function Player({
@@ -152,14 +153,14 @@ export function Detail({
     ["番号", item.fanha],
     ["演员", item.actress || joinOrDash(item.cast)],
     ["发布时间", formatDate(item.releaseDate)],
-    ["真实时长", formatDuration(item.durationMs)],
+    ["真实时长", item.durationMs > 0 ? formatTimecode(item.durationMs) : "—"],
     ["站点时长", item.siteLengthMin ? `${item.siteLengthMin} 分钟` : "—"],
     ["分辨率", item.width ? `${item.width}×${item.height}` : "—"],
     ["编码", [item.vcodec, item.acodec].filter(Boolean).join(" / ")],
     ["类别", joinOrDash(item.genres)],
     ["文件名", item.stem],
     ["文件大小", formatSize(item.fileSize)],
-    ["刮削时间", item.scrapedAt],
+    ["刮削时间", item.scrapedAt || "—"],
     ["播放次数", item.playCount],
   ];
   return (
@@ -172,13 +173,12 @@ export function Detail({
         }
       }}
     >
-      <DialogContent className="w-[92vw] max-w-[1100px] max-h-[90vh] overflow-y-auto">
-        <DialogTitle>{item.title || item.fanha}</DialogTitle>
-        <DialogDescription>
-          {item.fanha} · {item.actress}
-        </DialogDescription>
-        {item.playable && item.videoUrl ? (
-          playing ? (
+      <DialogContent
+        showClose
+        className="video-detail w-[92vw] max-w-[960px] max-h-[90vh] overflow-y-auto"
+      >
+        <div className={playing ? "detail-layout is-playing" : "detail-layout"}>
+          {playing && item.playable && item.videoUrl ? (
             <Player
               key={item.watchPositionMs === 0 ? "start" : "resume"}
               item={item}
@@ -186,133 +186,139 @@ export function Detail({
               queue={queue}
               clearing={clearing}
             />
-          ) : (
-            <Button
-              variant="ghost"
-              className="relative h-auto w-full overflow-hidden p-0"
+          ) : item.playable && item.videoUrl ? (
+            <button
+              type="button"
+              className="detail-cover"
               aria-label="内嵌播放"
               onClick={() => {
                 clearing.current = false;
                 setPlaying(true);
               }}
             >
-              {item.coverUrl && (
-                <img
-                  className="detail-cover"
-                  src={item.coverUrl}
-                  alt={`${item.fanha} 封面`}
-                />
-              )}
+              <Cover item={item} />
               <span className="play-mask">
-                <Icon name="play_arrow" />
+                <Icon name="play_arrow" fill />
+                播放
               </span>
-            </Button>
-          )
-        ) : (
-          item.coverUrl && (
-            <img className="detail-cover" src={item.coverUrl} alt="封面" />
-          )
-        )}
-        <div className="detail-actions">
-          <Button
-            disabled={saving}
-            variant={item.favorite ? "default" : "secondary"}
-            onClick={() => {
-              setSaving(true);
-              void run("切换收藏失败", async () => {
-                const favorite = await call(
-                  "ToggleFavorite",
-                  libraryId,
-                  item.id,
-                );
-                setItem((value) => ({ ...value, favorite }));
-                onChanged();
-              }).finally(() => setSaving(false));
-            }}
-          >
-            <Icon name="favorite" fill={item.favorite} />
-            {item.favorite ? "已收藏" : "收藏"}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!item.playable}
-            onClick={() =>
-              void run("打开外部播放器失败", () =>
-                call("OpenInPlayer", libraryId, item.id, true),
-              )
-            }
-          >
-            外部播放器打开
-            {item.watchPositionMs > 0 &&
-              `（上次 ${formatPosition(item.watchPositionMs)}）`}
-          </Button>
-          {item.watchPositionMs > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                clearing.current = true;
-                setPlaying(false);
-                void run("清除进度失败", async () => {
-                  await queue.current;
-                  await call("ClearProgress", libraryId, item.id);
-                  setItem((value) => ({ ...value, watchPositionMs: 0 }));
-                  onChanged();
-                });
-              }}
-            >
-              从头开始
-            </Button>
-          )}
-        </div>
-        <div className="flex items-center gap-2" role="group" aria-label="评分">
-          评分
-          {[1, 2, 3, 4, 5].map((star) => (
-            <Button
-              key={star}
-              size="icon-sm"
-              variant="ghost"
-              disabled={saving}
-              aria-label={`${star} 星`}
-              aria-pressed={(item.rating ?? 0) >= star}
-              className={
-                (item.rating ?? 0) >= star ? "text-warning" : "text-faint"
-              }
-              onClick={() => {
-                setSaving(true);
-                void run("保存评分失败", async () => {
-                  const rating = item.rating === star ? null : star;
-                  await call("SetRating", libraryId, item.id, rating);
-                  setItem((value) => ({ ...value, rating }));
-                  onChanged();
-                }).finally(() => setSaving(false));
-              }}
-            >
-              <Icon name="star" fill={(item.rating ?? 0) >= star} />
-            </Button>
-          ))}
-        </div>
-        {item.missing && <Badge variant="danger">文件已不在磁盘上</Badge>}
-        {!item.scraped && <Badge>未刮削</Badge>}
-        <div className="detail-rows">
-          {rows.map(([label, value]) => (
-            <div className="detail-row" key={label}>
-              {label}：<b>{value || "—"}</b>
+            </button>
+          ) : (
+            <div className="detail-cover">
+              <Cover item={item} />
             </div>
-          ))}
+          )}
+          <div className="detail-info">
+            <DialogTitle className="text-xl">
+              {item.title || item.fanha}
+            </DialogTitle>
+            <DialogDescription className="mt-1">
+              {item.fanha} · {item.actress || "—"}
+            </DialogDescription>
+            <div className="detail-actions">
+              <Button
+                disabled={saving}
+                variant={item.favorite ? "default" : "secondary"}
+                onClick={() => {
+                  setSaving(true);
+                  void run("切换收藏失败", async () => {
+                    const favorite = await call(
+                      "ToggleFavorite",
+                      libraryId,
+                      item.id,
+                    );
+                    setItem((value) => ({ ...value, favorite }));
+                    onChanged();
+                  }).finally(() => setSaving(false));
+                }}
+              >
+                <Icon name="favorite" fill={item.favorite} />
+                {item.favorite ? "已收藏" : "收藏"}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!item.playable}
+                onClick={() =>
+                  void run("打开外部播放器失败", () =>
+                    call("OpenInPlayer", libraryId, item.id, true),
+                  )
+                }
+              >
+                外部播放器打开
+                {item.watchPositionMs > 0 &&
+                  `（上次 ${formatPosition(item.watchPositionMs)}）`}
+              </Button>
+              {item.watchPositionMs > 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    clearing.current = true;
+                    setPlaying(false);
+                    void run("清除进度失败", async () => {
+                      await queue.current;
+                      await call("ClearProgress", libraryId, item.id);
+                      setItem((value) => ({ ...value, watchPositionMs: 0 }));
+                      onChanged();
+                    });
+                  }}
+                >
+                  从头开始
+                </Button>
+              )}
+            </div>
+            <div className="detail-rating" role="group" aria-label="评分">
+              评分
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Button
+                  key={star}
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={saving}
+                  aria-label={`${star} 星`}
+                  aria-pressed={(item.rating ?? 0) >= star}
+                  className={
+                    (item.rating ?? 0) >= star ? "text-warning" : "text-faint"
+                  }
+                  onClick={() => {
+                    setSaving(true);
+                    void run("保存评分失败", async () => {
+                      const rating = item.rating === star ? null : star;
+                      await call("SetRating", libraryId, item.id, rating);
+                      setItem((value) => ({ ...value, rating }));
+                      onChanged();
+                    }).finally(() => setSaving(false));
+                  }}
+                >
+                  <Icon name="star" fill={(item.rating ?? 0) >= star} />
+                </Button>
+              ))}
+            </div>
+            {item.missing && <Badge variant="danger">文件已不在磁盘上</Badge>}
+            {!item.scraped && <Badge>未刮削</Badge>}
+            <div className="detail-rows">
+              {rows.map(([label, value]) => (
+                <div className="detail-row" key={label}>
+                  <span>{label}</span>
+                  <b>{value ?? "—"}</b>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="shots">
-          {shots.map((url, index) => (
-            <Button
-              key={url}
-              variant="ghost"
-              className="h-auto p-0"
-              onClick={() => setShot(index)}
-              aria-label={`查看截图 ${index + 1}`}
-            >
-              <img src={url} alt={`截图 ${index + 1}`} loading="lazy" />
-            </Button>
-          ))}
-        </div>
+        {shots.length > 0 && (
+          <div className="shots">
+            {shots.map((url, index) => (
+              <Button
+                key={url}
+                variant="ghost"
+                className="h-auto p-0"
+                onClick={() => setShot(index)}
+                aria-label={`查看截图 ${index + 1}`}
+              >
+                <img src={url} alt={`截图 ${index + 1}`} loading="lazy" />
+              </Button>
+            ))}
+          </div>
+        )}
         {!shots.length && (
           <p className="text-muted">暂无剧照，完成刮削后会显示。</p>
         )}
@@ -322,7 +328,10 @@ export function Detail({
             if (!open) setShot(null);
           }}
         >
-          <DialogContent className="w-[94vw] max-w-[1200px] max-h-[94vh]">
+          <DialogContent
+            showClose
+            className="w-[94vw] max-w-[1200px] max-h-[94vh]"
+          >
             <DialogTitle>
               截图 {(shot ?? 0) + 1} / {shots.length}
             </DialogTitle>

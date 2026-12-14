@@ -22,7 +22,7 @@
  * 库选择器与全局搜索的外观覆盖已改为组件 className：
  * - 库选择器用 xwang-ui SelectTrigger 的 variant="bare"，边框/背景/高度交给
  *   .library-select-wrap 自己画。
- * - 搜索框用 Input 的 pl-8 pr-14 给左右图标留位。
+ * - 搜索框用 Input 的 pl-9 pr-16 给左右图标留位。
  * 以前这里靠「放在所有 @layer 之后的无层规则」强行盖组件 utility，
  * 组件一升级就会静默失效，所以不再保留这类补丁。
  */

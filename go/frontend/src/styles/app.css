@@ -14,6 +14,15 @@ body {
   user-select: none;
 }
 
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
 .ms {
   font-family: 'Material Symbols Outlined', sans-serif;
   font-weight: normal;

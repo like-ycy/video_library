@@ -26,7 +26,7 @@ import type {
   Library,
   Paths,
 } from "../types";
-import { PageHeader } from "../components/shell";
+import { Icon, PageHeader } from "../components/shell";
 import { ComponentCard } from "../components/componentInstaller";
 
 const TITLES: Record<string, string> = {
@@ -217,7 +217,14 @@ export function SettingsView({
     : [];
   return (
     <div className="page">
-      <PageHeader title={TITLES[section] ?? "设置"} />
+      <PageHeader title={TITLES[section] ?? "设置"}>
+        {section === "library" && (
+          <Button onClick={addLibrary}>
+            <Icon name="add" />
+            添加视频库
+          </Button>
+        )}
+      </PageHeader>
       <div className="page-body settings-page space-y-4">
         {loadError && (
           <p role="alert" className="text-danger">
@@ -232,17 +239,21 @@ export function SettingsView({
         )}
         {section === "library" && (
           <>
-            <Button onClick={addLibrary}>添加视频库</Button>
             {libraries.map((lib) => (
-              <Card key={lib.id}>
-                <CardContent className="pt-4">
+              <Card key={lib.id} className="rounded-dialog">
+                <CardContent>
                   <div className="lib-row">
+                    <span className="lib-icon">
+                      <Icon name="folder_special" />
+                    </span>
                     <div className="lib-main">
-                      <Badge variant={lib.available ? "success" : "danger"}>
-                        {lib.available ? "可访问" : "不可访问"}
-                      </Badge>
-                      <span className="mono ml-2">{lib.root}</span>
-                      <p className="text-muted">ID：{lib.id}</p>
+                      <strong>{lib.root}</strong>
+                      <div className="lib-status">
+                        <Badge variant={lib.available ? "success" : "danger"}>
+                          {lib.available ? "可访问" : "不可访问"}
+                        </Badge>
+                        <span className="mono">ID：{lib.id}</span>
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -642,23 +653,33 @@ export function SettingsView({
                 <CardTitle>主题</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex gap-2">
+                <div
+                  className="theme-options"
+                  role="group"
+                  aria-label="选择主题"
+                >
                   {[
                     ["system", "跟随系统"],
-                    ["dark", "深色"],
                     ["light", "浅色"],
+                    ["dark", "深色"],
                   ].map(([value, label]) => (
-                    <Button
+                    <button
                       key={value}
+                      type="button"
                       disabled={saving}
-                      variant={preference === value ? "default" : "secondary"}
+                      aria-pressed={preference === value}
                       onClick={() => {
                         setThemePreference(value);
                         void save({ theme: value });
                       }}
                     >
+                      <span
+                        className="theme-sample"
+                        data-mode={value}
+                        aria-hidden="true"
+                      />
                       {label}
-                    </Button>
+                    </button>
                   ))}
                 </div>
               </CardContent>
@@ -698,11 +719,11 @@ export function SettingsView({
             </CardHeader>
             <CardContent>
               <p>本地视频库：刮削元数据、浏览和观看。</p>
-              <p>
-                App 版本：{appVersion || "0.1.0"} · 协议版本：1
-              </p>
+              <p>App 版本：{appVersion || "0.1.0"} · 协议版本：1</p>
               <p>Go + Wails + React + Tailwind CSS</p>
-              <p className="text-muted">启动后自动检查更新，有可用版本会弹窗询问是否更新；直连和镜像都失败时会弹窗提醒手动处理。</p>
+              <p className="text-muted">
+                启动后自动检查更新，有可用版本会弹窗询问是否更新；直连和镜像都失败时会弹窗提醒手动处理。
+              </p>
             </CardContent>
           </Card>
         )}

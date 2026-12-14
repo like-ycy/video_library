@@ -1,11 +1,28 @@
+import { useState } from "react";
 import { Button, Card, Progress } from "xwang-ui";
 import type { Video } from "../types";
-import {
-  formatDuration,
-  formatTimecode,
-  formatRelativeTime,
-} from "../format.js";
-import { Icon, StatusBadge } from "./shell";
+import { formatTimecode, formatRelativeTime } from "../format.js";
+import { Icon } from "./shell";
+
+export function Cover({ item, lazy = false }: { item: Video; lazy?: boolean }) {
+  const [failed, setFailed] = useState("");
+  if (!item.coverUrl || failed === item.coverUrl) {
+    return (
+      <span className="cover-placeholder">
+        <Icon name="movie" />
+        暂无封面
+      </span>
+    );
+  }
+  return (
+    <img
+      src={item.coverUrl}
+      alt={`${item.fanha} 封面`}
+      loading={lazy ? "lazy" : "eager"}
+      onError={() => setFailed(item.coverUrl)}
+    />
+  );
+}
 
 export function VideoCard({
   item,
@@ -22,23 +39,10 @@ export function VideoCard({
     item.durationMs > 0
       ? Math.min(100, (item.watchPositionMs / item.durationMs) * 100)
       : 0;
-  const poster = item.coverUrl ? (
-    <img
-      src={item.coverUrl}
-      alt={`${item.fanha} 封面`}
-      loading="lazy"
-      onError={(event) => {
-        event.currentTarget.style.visibility = "hidden";
-      }}
-    />
-  ) : (
-    <div className="placeholder">
-      <Icon name="movie" />
-    </div>
-  );
+  const poster = <Cover item={item} lazy />;
   if (kind === "continue")
     return (
-      <Card className="continue-card p-0 gap-0 overflow-hidden">
+      <Card className="continue-card rounded-dialog p-0 gap-0 overflow-hidden">
         <Button
           variant="ghost"
           className="continue-thumb h-auto rounded-none p-0"
@@ -63,13 +67,20 @@ export function VideoCard({
               {formatTimecode(item.watchPositionMs)} /{" "}
               {formatTimecode(item.durationMs)}
             </span>
-            <span>{Math.round(progress)}%</span>
+            <span className="continue-pct">{Math.round(progress)}%</span>
           </div>
           <div className="continue-foot">
-            <span>{item.actress}</span>
+            <span className="muted" title={item.actress}>
+              {item.actress}
+            </span>
             <span>{formatRelativeTime(item.lastPlayedAt)}</span>
             {onClear && (
-              <Button variant="ghost" size="sm" onClick={onClear}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="continue-clear"
+                onClick={onClear}
+              >
                 清除进度
               </Button>
             )}
@@ -79,10 +90,10 @@ export function VideoCard({
     );
   if (kind === "recent")
     return (
-      <Card className="history-card p-0 gap-0">
+      <Card className="history-card rounded-dialog p-3">
         <Button
           variant="ghost"
-          className="history-poster h-auto p-0 rounded-none"
+          className="history-poster h-auto p-0 rounded-card"
           onClick={() => onOpen(item)}
           aria-label={`查看 ${item.fanha}`}
         >
@@ -91,14 +102,14 @@ export function VideoCard({
         <div className="history-body">
           <div className="history-top">
             <span className="mono text-primary">{item.fanha}</span>
-            <span>{item.actress}</span>
+            <span className="muted">{item.actress}</span>
           </div>
           <div className="history-title">{item.title || "（无标题）"}</div>
           <Progress className="my-2" value={progress} aria-label="播放进度" />
           <div className="history-meta mono">
             <span>
               {formatTimecode(item.watchPositionMs)} /{" "}
-              {formatDuration(item.durationMs)}
+              {formatTimecode(item.durationMs)}
             </span>
             <span>×{item.playCount}</span>
           </div>
@@ -111,7 +122,7 @@ export function VideoCard({
       </Card>
     );
   return (
-    <Card className="video-card p-0 gap-0">
+    <Card className="video-card rounded-dialog p-0">
       {/* 主区域不能用 xwang-ui Button：inline-flex + control-h 会把海报压成细条 */}
       <button
         type="button"
@@ -128,8 +139,25 @@ export function VideoCard({
             </span>
           )}
           <div className="poster-meta">
-            <StatusBadge scraped={item.scraped} missing={item.missing} />
-            <span>{formatDuration(item.durationMs)}</span>
+            <span
+              className={
+                item.missing || !item.scraped ? "poster-issue" : "sr-only"
+              }
+            >
+              {item.missing ? "文件异常" : item.scraped ? "已刮削" : "未刮削"}
+            </span>
+            {item.rating ? (
+              <span
+                className="card-rating"
+                aria-label={`评分 ${item.rating} 星`}
+              >
+                <Icon name="star" fill />
+                {item.rating}
+              </span>
+            ) : null}
+            <span className="stat">
+              {item.durationMs > 0 ? formatTimecode(item.durationMs) : "—"}
+            </span>
           </div>
           {progress > 0 && (
             <Progress
@@ -139,24 +167,30 @@ export function VideoCard({
             />
           )}
         </div>
-        <div className="card-body w-full">
-          <div className="card-actress">{item.actress || "—"}</div>
-          <div className="card-title">{item.title || "（无标题）"}</div>
-          <div className="card-foot">
-            <span>{item.releaseDate || "—"}</span>
-            <span>{item.rating ? `★ ${item.rating}` : ""}</span>
+        <div className="card-body">
+          <div className="card-title" title={item.title}>
+            {item.title || item.fanha}
+          </div>
+          <div className="card-meta">
+            <span className="card-actress" title={item.actress}>
+              {item.actress || "—"}
+            </span>
+            {item.releaseDate && (
+              <span title={item.releaseDate}>{item.releaseDate}</span>
+            )}
           </div>
         </div>
       </button>
-      <Button
-        variant="ghost"
-        size="sm"
+      <button
+        type="button"
+        className="card-play"
+        title={item.playable ? "播放" : "文件不可播放"}
+        aria-label={`播放 ${item.fanha}`}
         disabled={!item.playable}
         onClick={() => onOpen(item, true)}
       >
-        <Icon name="play_arrow" />
-        播放
-      </Button>
+        <Icon name="play_arrow" fill />
+      </button>
     </Card>
   );
 }
