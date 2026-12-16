@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"log/slog"
+	"net/http"
 	"os"
 	"runtime"
+	"strings"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"videolib/internal/media"
 	"videolib/internal/updatecore"
@@ -42,37 +42,57 @@ func main() {
 		log.Fatalf("加载前端资源：%v", err)
 	}
 
-	opts := &options.App{
+	// v3 的 AssetOptions 只有一个 Handler 入口（不再有 v2 的「先 Assets 再 Handler」回退）。
+	// /media/ 与 /art/ 交给 media.Handler，其余请求交给前端资源服务（内含 dev server 代理）。
+	assets := application.AssetFileServerFS(frontend)
+	libraryMedia := media.New(app.ResolveLibraryRoot)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, media.VideoPrefix) || strings.HasPrefix(r.URL.Path, media.ArtPrefix) {
+			libraryMedia.ServeHTTP(w, r)
+			return
+		}
+		assets.ServeHTTP(w, r)
+	})
+
+	desktop := application.New(application.Options{
+		Name:        "视频库",
+		Description: "本地视频库：刮削元数据 + 浏览观看",
+		Services: []application.Service{
+			application.NewService(app),
+			application.NewService(app.Updates),
+		},
+		Assets: application.AssetOptions{
+			Handler: handler,
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		// v3 默认丢弃生产日志；保留降级路径的 warning，便于排查配置读取等问题。
+		Logger: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	})
+
+	windowOptions := application.WebviewWindowOptions{
 		Title:            "视频库",
 		Width:            1440,
 		Height:           920,
 		MinWidth:         1024,
 		MinHeight:        680,
-		BackgroundColour: &options.RGBA{R: 20, G: 18, B: 29, A: 1},
-		AssetServer: &assetserver.Options{
-			Assets: frontend,
-			// Wails 对 GET 请求先匹配 Assets，匹配不到（fs.ErrNotExist）才落到
-			// 这里。所以前端资源不会经过它，而 /media/ 与 /art/ 会 ——
-			// 不需要（也不应该）在这里做「回退到默认资源服务」的逻辑。
-			Handler: media.New(app.ResolveLibraryRoot),
-		},
-		OnStartup:  app.startup,
-		OnShutdown: app.shutdown,
-		Bind:       []any{app, app.Updates},
+		URL:              "/",
+		BackgroundColour: application.NewRGB(20, 18, 29),
 	}
 
 	// macOS：用系统原生红绿灯（透明标题栏 + 内容铺满），避免无边框自绘按钮。
 	// Windows/Linux：无边框，关闭/最小化/最大化由前端调用 Wails runtime。
 	if runtime.GOOS == "darwin" {
-		opts.Mac = &mac.Options{
-			TitleBar: mac.TitleBarHiddenInset(),
+		windowOptions.Mac = application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
 		}
 	} else {
-		opts.Frameless = true
+		windowOptions.Frameless = true
 	}
+	desktop.Window.NewWithOptions(windowOptions)
 
-	err = wails.Run(opts)
-	if err != nil {
+	if err := desktop.Run(); err != nil {
 		log.Fatalf("应用退出：%v", err)
 	}
 }

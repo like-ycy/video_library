@@ -1,29 +1,26 @@
-import type { Backend, Events } from "./types";
+import { Events } from "@wailsio/runtime";
+import { App as AppBindings } from "../wailsjs/videolib/index.js";
+import type { Backend, Events as AppEvents } from "./types";
 
-// 直接使用 Wails 注入的 API，构建不依赖本机生成的 wailsjs 文件。
+// 后端方法经 Wails v3 生成的 TypeScript bindings 调用（不依赖 window.go 全局）。
 export function call<K extends keyof Backend>(
   method: K,
   ...args: Parameters<Backend[K]>
 ): ReturnType<Backend[K]> {
-  const app = window.go?.main.App;
-  if (!app)
-    return Promise.reject(
-      new Error(`后端不可用（${method}），请使用 Wails 启动。`),
-    ) as ReturnType<Backend[K]>;
-  const fn = app[method] as (
-    ...values: Parameters<Backend[K]>
-  ) => ReturnType<Backend[K]>;
+  const fn = (AppBindings as unknown as Record<string, unknown>)[method];
   if (typeof fn !== "function")
-    return Promise.reject(new Error(`后端没有方法 ${method}`)) as ReturnType<
+    return Promise.reject(new Error(`后端没有方法 ${String(method)}`)) as ReturnType<
       Backend[K]
     >;
-  return fn(...args);
+  return (
+    fn as (...values: Parameters<Backend[K]>) => ReturnType<Backend[K]>
+  )(...args);
 }
 
-export function on<K extends keyof Events>(
+export function on<K extends keyof AppEvents>(
   event: K,
-  handler: (payload: Events[K]) => void,
+  handler: (payload: AppEvents[K]) => void,
 ) {
-  // 浏览器预览没有 Wails 事件源；真实请求仍明确报错。
-  return window.runtime?.EventsOn(event, handler) ?? (() => {});
+  // v3 的事件回调参数是 { name, data, sender }，业务只关心 data。
+  return Events.On(event, (ev) => handler(ev.data as AppEvents[K]));
 }

@@ -139,7 +139,7 @@ checkout（fetch-depth 0，脚本靠 git describe 取版本）
   → tools/build.sh --full -v <ver>（Windows：tools\build.ps1 -Full -Version <ver>）
       内部四步：Python 组件 → tools/component.sh（组件包 + 自述）
                 → tools/prebuild.sh（tag 构建写内置清单）
-                → wails build → 组装并归档标准包 / 整包
+                → wails3 task package → 组装并归档标准包 / 整包
   → 断言结构（.app/Contents/MacOS/…、tools/scraper/{scraper,_internal}）
      并从最终位置真跑一次 scraper version
   → 断言瘦身生效（无 selenium-manager 残留）
@@ -147,7 +147,7 @@ checkout（fetch-depth 0，脚本靠 git describe 取版本）
   → 上传 dist/release/*.zip 与 scraper_meta_*.json
 ```
 
-**为什么清单必须在 `wails build` 之前生成**：清单要被 `//go:embed` 编进 App，
+**为什么清单必须在 Wails 构建之前生成**：清单要被 `//go:embed` 编进 App，
 而它的数据（版本/尺寸/sha256）来自组件包与产物自述。`build.sh` 因此把
 组件包放在第 2 步、预构建钩子放第 3 步、App 构建放第 4 步 —— 一次构建就能
 拿到完整清单，不需要「先构建一遍、生成清单、再构建一遍」。分支构建时
@@ -170,7 +170,7 @@ build 脚本，由它统一写入三处，避免 UI / 文件属性 / 刮削器�
 
 1. `-ldflags "-X videolib/internal/version.Version=${VERSION}"` → Go 二进制
    （前端 `GetAppVersion`、顶栏与关于页读这里）
-2. `wails.json` 的 `productVersion` → Windows 文件属性 / macOS Info.plist
+2. `go/build/config.yml` 与平台资源（`Info.plist` / `info.json` / `manifest`）→ Windows 文件属性 / macOS Info.plist
 3. `python/src/scraper/_version.py` 的 `__version__` → PyInstaller 打包的刮削器
    （`scraper version` / 设置页环境诊断显示这里）
 
@@ -290,7 +290,7 @@ RemoveComponent(name string) error  // 只删组件目录，不动手动配置�
 
 - Git tag：`v1.2.3`（语义化版本）
 - Go 二进制内嵌版本：`1.2.3`（通过 ldflags）
-- wails.json productVersion：`1.2.3`（构建时写入）
+- go/build/config.yml 与平台资源版本：`1.2.3`（构建时写入）
 - scraper `__version__`：`1.2.3`（构建时写入 `_version.py`）
 - 前端顶栏 / 关于页：读 `GetAppVersion`（来自上述 Go 内嵌版本）
 - Release 标题：`v1.2.3`

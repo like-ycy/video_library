@@ -37,7 +37,7 @@ import (
 	"path/filepath"
 )
 
-// ProductDir 是分发目录名，等于 tools/config.env 的 PRODUCT 与 wails.json 的 name。
+// ProductDir 是分发目录名，等于 tools/config.env 的 PRODUCT 与 build/Taskfile 的 APP_NAME。
 //
 // 开发布局下组件不在 <App> 旁边，而在 <repo>/dist/<ProductDir>/tools/：
 // tools/build.sh 每次都把整包装配到 dist/<ProductDir>，App 也从那里运行。

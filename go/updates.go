@@ -4,7 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	wr "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"videolib/internal/config"
 	"videolib/internal/updatecore"
@@ -28,11 +28,18 @@ func (a *App) initUpdates() {
 			a.updateReserved = true
 			return func() { a.scrapeMu.Lock(); a.updateReserved = false; a.scrapeMu.Unlock() }, nil
 		},
-		Quit:      func() { wr.Quit(a.ctx) },
+		Quit: func() {
+			if desktop := application.Get(); desktop != nil {
+				desktop.Quit()
+			}
+		},
 		Refreshed: func() { a.emit("component:refreshed", map[string]any{}) },
 		Notify: func(title, message string) {
-			if a.ctx != nil {
-				_, _ = wr.MessageDialog(a.ctx, wr.MessageDialogOptions{Type: wr.WarningDialog, Title: title, Message: message})
+			if a.ctx == nil {
+				return
+			}
+			if desktop := application.Get(); desktop != nil {
+				desktop.Dialog.Warning().SetTitle(title).SetMessage(message).Show()
 			}
 		},
 		Components: []updatecore.Component{{ID: "scraper", Label: "Python 刮削器", Binary: "scraper", Protocol: 1, VersionArgs: []string{"version"}}}, Locate: func(id string) updatecore.Local {

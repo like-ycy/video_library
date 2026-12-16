@@ -1,15 +1,17 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
+		"file_version": "0.10.0",
+		"product_version": "0.10.0"
 	},
 	"info": {
-		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
+		"0409": {
+			"FileVersion": "0.10.0",
+			"ProductVersion": "0.10.0",
+			"CompanyName": "videolib",
+			"FileDescription": "视频库",
+			"LegalCopyright": "",
+			"ProductName": "视频库",
+			"Comments": "本地视频库：刮削元数据 + 浏览观看"
 		}
 	}
 }

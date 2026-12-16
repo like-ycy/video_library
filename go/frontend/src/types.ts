@@ -223,18 +223,3 @@ export interface Events {
   /** 清单在后台刷新完成，组件状态可能已变化。 */
   "component:refreshed": Record<string, never>;
 }
-export interface Runtime {
-  Environment(): Promise<{ platform: string }>;
-  WindowMinimise(): void;
-  WindowIsMaximised(): Promise<boolean>;
-  WindowUnmaximise(): void;
-  WindowMaximise(): void;
-  Quit(): void;
-  EventsOn<T>(event: string, callback: (payload: T) => void): () => void;
-}
-declare global {
-  interface Window {
-    go?: { main: { App: Backend } };
-    runtime?: Runtime;
-  }
-}

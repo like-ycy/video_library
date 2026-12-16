@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Application as WailsApplication, System, Window } from "@wailsio/runtime";
 import {
   Button,
   Input,
@@ -102,12 +103,13 @@ function Application() {
       if (!libs?.length && localStorage.getItem("cinevault.onboarded") !== "1")
         setRoute("onboarding");
     });
-    window.runtime
-      ?.Environment()
+    System.Environment()
       .then((env) => {
         if (active) {
-          setPlatform(env.platform);
-          document.documentElement.dataset.platform = env.platform;
+          const os =
+            env.OS === "darwin" || env.OS === "windows" ? env.OS : "linux";
+          setPlatform(os);
+          document.documentElement.dataset.platform = os;
         }
       })
       .catch((error) => notify(`读取窗口平台失败：${String(error)}`, "error"));
@@ -340,7 +342,9 @@ function Application() {
               <button
                 className="win-ctl"
                 aria-label="最小化"
-                onClick={() => window.runtime?.WindowMinimise()}
+                onClick={() => {
+                  void Window.Minimise().catch(() => undefined);
+                }}
               >
                 <Icon name="remove" />
               </button>
@@ -349,10 +353,8 @@ function Application() {
                 aria-label="最大化"
                 onClick={() =>
                   void run("切换窗口失败", async () => {
-                    const rt = window.runtime;
-                    if (!rt) throw new Error("窗口接口不可用");
-                    if (await rt.WindowIsMaximised()) rt.WindowUnmaximise();
-                    else rt.WindowMaximise();
+                    if (await Window.IsMaximised()) await Window.UnMaximise();
+                    else await Window.Maximise();
                   })
                 }
               >
@@ -361,7 +363,9 @@ function Application() {
               <button
                 className="win-ctl close"
                 aria-label="关闭窗口"
-                onClick={() => window.runtime?.Quit()}
+                onClick={() => {
+                  void WailsApplication.Quit().catch(() => undefined);
+                }}
               >
                 <Icon name="close" />
               </button>

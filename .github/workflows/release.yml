@@ -98,7 +98,7 @@ jobs:
 
       # 版本号：推 tag 时取 tag 去掉 v；workflow_dispatch 冒烟用 0.1.0。
       # 同一份 VERSION 交给 build 脚本：它负责注入 _version.py、-ldflags 与
-      # wails.json productVersion，三处显示因此不会打架。
+      # go/build/config.yml 及平台资源里的版本号，三处显示因此不会打架。
       - name: 解析版本号
         id: ver
         shell: bash
@@ -135,9 +135,9 @@ jobs:
           # 与 go.mod 里同一个版本，不用 @latest：CLI 决定产物布局（.exe 后缀、
           # 目录结构、Info.plist 字段），同一份源码在不同日子打出不同的包，而差异
           # 只出现在发布产物里 —— 本地怎么预演都复现不出来。
-          version="$(cd go && go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
-          echo "wails CLI 版本：${version}"
-          go install "github.com/wailsapp/wails/v2/cmd/wails@${version}"
+          version="$(cd go && go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          echo "wails3 CLI 版本：${version}"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${version}"
           # 所有带反斜杠的命令都写成块标量（run: |），YAML 双引号会处理转义。
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
@@ -165,9 +165,9 @@ jobs:
           echo "非 tag 构建：不内置组件清单（在线清单仍可用）"
 
       # 一次构建跑完：Python 组件 → 组件包 → 内置清单（tools/prebuild.sh）
-      # → wails build → 标准包 / 整包。
+      # → wails3 构建 → 标准包 / 整包。
       #
-      # 清单必须在 wails build 之前写好（它被 embed 进二进制），而清单要读组件包
+      # 清单必须在 Wails 构建之前写好（它被 embed 进二进制），而清单要读组件包
       # 与产物自述 —— 所以生成清单这件事由 prebuild.sh 钩子放在第 3 步，不再像
       # 以前那样「先整包构建一遍、生成清单、再构建一遍」。
       #

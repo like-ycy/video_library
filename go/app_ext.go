@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"videolib/internal/appearance"
 	"videolib/internal/component"
@@ -161,15 +161,16 @@ func (a *App) Paths() (PathsDTO, error) {
 
 // PickExecutable 弹出文件选择对话框，返回可执行文件路径。
 func (a *App) PickExecutable(title string) (string, error) {
-	if a.ctx == nil {
+	desktop := application.Get()
+	if a.ctx == nil || desktop == nil {
 		return "", errors.New("应用尚未就绪")
 	}
 	if title == "" {
 		title = "选择可执行文件"
 	}
-	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: title,
-	})
+	return desktop.Dialog.OpenFile().
+		SetTitle(title).
+		PromptForSingleSelection()
 }
 
 // EnvReport 是环境诊断结果。

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"videolib/internal/config"
 	"videolib/internal/index"
@@ -132,7 +132,7 @@ func NewApp() (*App, error) {
 	return app, nil
 }
 
-func (a *App) startup(ctx context.Context) {
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
 	updatecore.Start(a.Updates)
 	a.rebuildRunner()
@@ -141,14 +141,15 @@ func (a *App) startup(ctx context.Context) {
 	if err != nil {
 		// 起不来就退回 Wails /media/ 路径：封面能看，只是大视频仍有崩溃风险。
 		log.Printf("警告：本地视频流服务启动失败，内嵌播放可能不稳定：%v", err)
-		return
+		return nil
 	}
 	a.mu.Lock()
 	a.stream = stream
 	a.mu.Unlock()
+	return nil
 }
 
-func (a *App) shutdown(context.Context) {
+func (a *App) ServiceShutdown() error {
 	updatecore.Close(a.Updates)
 	a.scrapeMu.Lock()
 	if a.scrapeCancel != nil {
@@ -167,11 +168,12 @@ func (a *App) shutdown(context.Context) {
 		_ = store.Close()
 		delete(a.stores, id)
 	}
+	return nil
 }
 
-// Close 释放资源。wails.Run 返回后调用。
+// Close 释放资源。desktop.Run 返回后调用（ServiceShutdown 也会调一次，均幂等）。
 func (a *App) Close() {
-	a.shutdown(context.Background())
+	_ = a.ServiceShutdown()
 }
 
 // rebuildRunner 按当前配置重建刮削器调用器。
@@ -234,13 +236,16 @@ func (a *App) ListLibraries() []LibraryDTO {
 
 // PickLibraryRoot 弹出目录选择对话框，返回用户选中的路径。
 func (a *App) PickLibraryRoot() (string, error) {
-	if a.ctx == nil {
+	desktop := application.Get()
+	if a.ctx == nil || desktop == nil {
 		return "", errors.New("应用尚未就绪")
 	}
-	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title:                "选择视频库根目录（其下应是「演员名/视频文件.mp4」结构）",
-		CanCreateDirectories: false,
-	})
+	return desktop.Dialog.OpenFile().
+		SetTitle("选择视频库根目录（其下应是「演员名/视频文件.mp4」结构）").
+		CanCreateDirectories(false).
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		PromptForSingleSelection()
 }
 
 // AddLibrary 添加一个视频库。重复添加同一目录是幂等的。
@@ -1217,7 +1222,9 @@ func (a *App) emit(event string, payload any) {
 	if a.ctx == nil {
 		return
 	}
-	runtime.EventsEmit(a.ctx, event, payload)
+	if desktop := application.Get(); desktop != nil {
+		desktop.Event.Emit(event, payload)
+	}
 }
 
 func (a *App) appendLog(line string) {

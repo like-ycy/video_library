@@ -57,8 +57,8 @@ Release 上除两类 App 包外还有 `scraper_<ver>_<os>_<arch>.zip`（组件�
 | Python | 3.14 | 由 uv 管理。锁定 `seleniumbase==4.51.2` |
 | uv | 0.12+ | |
 | Go | 1.26+ | `go/go.mod` 声明的版本 |
-| Wails CLI | v2 | `go install github.com/wailsapp/wails/v2/cmd/wails@latest`，装在 `$GOPATH/bin` |
-| Node | 20+ | Wails 会调用，但本项目不需要前端构建 |
+| Wails CLI | v3 | `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`，装在 `$GOPATH/bin` |
+| Node | 20+ | 前端用 Vite 构建，`wails3 task` 会自动执行 `npm ci` |
 | Chrome | 任意近期版本 | **不可打包**，目标机必须已安装 |
 | ffprobe | 6+ | 可选。预置在 `third_party/ffprobe/<os>-<arch>/`（如 `darwin-arm64/ffprobe`），构建时随整包进 `tools/ffprobe/`；缺失时只是少显示时长与编码 |
 
@@ -133,8 +133,8 @@ echo '{"fanha":"ipzz-001","out":"/tmp/out/ipzz-001"}' | uv run scraper scrape --
 ```bash
 cd go
 go mod tidy
-wails dev          # 开发
-wails build        # 打包
+wails3 task dev    # 开发（等价于 wails3 dev -config ./build/config.yml）
+wails3 task package  # 构建 macOS .app / Windows 便携 exe
 ```
 
 > 测试文件按 `.gitignore` 约定不入库（`**/*_test.go`、`python/tests/`）。
