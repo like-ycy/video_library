@@ -56,7 +56,7 @@ Release 上除两类 App 包外还有 `scraper_<ver>_<os>_<arch>.zip`（组件�
 |---|---|---|
 | Python | 3.14 | 由 uv 管理。锁定 `seleniumbase==4.51.2` |
 | uv | 0.12+ | |
-| Go | 1.26+ | `go/go.mod` 声明的版本 |
+| Go | 1.27+ | `go/go.mod` 声明的版本 |
 | Wails CLI | v3 | `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`，装在 `$GOPATH/bin` |
 | Node | 20+ | 前端用 Vite 构建，`wails3 task` 会自动执行 `npm ci` |
 | Chrome | 任意近期版本 | **不可打包**，目标机必须已安装 |
