@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>视频库</title>
   <script>
-    // 尽早标记平台：macOS 用系统红绿灯，Windows/Linux 显示自绘窗口按钮。
-    // 包在 head、stylesheet 之前，避免 Mac 上闪出 Windows 按钮。
+    // 尽早标记平台：用于快捷键提示（⌘K / Ctrl K）等平台差异。
     (function () {
       var ua = navigator.userAgent;
       var p = ua.indexOf('Mac') >= 0 ? 'darwin'

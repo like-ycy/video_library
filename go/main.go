@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -79,16 +78,6 @@ func main() {
 		MinHeight:        680,
 		URL:              "/",
 		BackgroundColour: application.NewRGB(20, 18, 29),
-	}
-
-	// macOS：用系统原生红绿灯（透明标题栏 + 内容铺满），避免无边框自绘按钮。
-	// Windows/Linux：无边框，关闭/最小化/最大化由前端调用 Wails runtime。
-	if runtime.GOOS == "darwin" {
-		windowOptions.Mac = application.MacWindow{
-			TitleBar: application.MacTitleBarHiddenInset,
-		}
-	} else {
-		windowOptions.Frameless = true
 	}
 	desktop.Window.NewWithOptions(windowOptions)
 

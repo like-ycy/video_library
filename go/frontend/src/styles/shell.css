@@ -19,35 +19,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* 右侧留白：主题按钮等不贴窗口边缘，避免与窗口控件挤在一起 */
   padding: 0 18px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  /* Wails 用 --wails-draggable 触发 performWindowDrag；-webkit-app-region 在 WKWebView 上无效 */
-  --wails-draggable: drag;
-  -webkit-app-region: drag;
   z-index: 50;
   gap: 10px;
-}
-
-/* macOS 原生红绿灯占位：TitleBarHiddenInset 时让开左上角控件区 */
-html[data-platform="darwin"] .titlebar {
-  padding-left: 86px;
-}
-
-.win-ctl-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-}
-
-html[data-platform="darwin"] .win-ctl-group,
-html[data-platform="darwin"] .titlebar-right > .titlebar-sep[data-win-only] {
-  display: none !important;
-}
-
-.win-ctl-group[hidden] {
-  display: none !important;
 }
 
 .titlebar-left,
@@ -57,18 +33,6 @@ html[data-platform="darwin"] .titlebar-right > .titlebar-sep[data-win-only] {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  /* 区域本身可拖拽窗口；仅子控件 no-drag */
-}
-
-.titlebar button,
-.titlebar input,
-.titlebar select,
-.titlebar kbd,
-.library-select-wrap,
-.win-ctl {
-  /* 自定义属性会继承：子控件必须显式 no-drag，否则点按钮也会拖窗 */
-  --wails-draggable: no-drag;
-  -webkit-app-region: no-drag;
 }
 
 .titlebar-left {
@@ -162,32 +126,6 @@ html[data-platform="darwin"] .titlebar-right > .titlebar-sep[data-win-only] {
 }
 
 .clear-search:hover { background: var(--color-surface-2); }
-
-.win-ctl {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: var(--titlebar-h);
-  color: var(--color-muted);
-  --wails-draggable: no-drag;
-  -webkit-app-region: no-drag;
-  transition: background 0.12s, color 0.12s;
-}
-
-.win-ctl:hover {
-  background: var(--color-surface-2);
-  color: var(--color-foreground);
-}
-
-.win-ctl.close:hover {
-  background: var(--color-danger);
-  color: #fff;
-}
-
-.win-ctl .ms {
-  font-size: 16px;
-}
 
 /* ── Body row ── */
 

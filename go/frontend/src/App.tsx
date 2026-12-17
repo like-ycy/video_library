@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Application as WailsApplication, System, Window } from "@wailsio/runtime";
+import { System } from "@wailsio/runtime";
 import {
   Button,
   Input,
@@ -337,40 +337,6 @@ function Application() {
             />
           </Button>
           {appVersion && <span className="brand-version">{appVersion}</span>}
-          {platform !== "darwin" && (
-            <div className="win-ctl-group">
-              <button
-                className="win-ctl"
-                aria-label="最小化"
-                onClick={() => {
-                  void Window.Minimise().catch(() => undefined);
-                }}
-              >
-                <Icon name="remove" />
-              </button>
-              <button
-                className="win-ctl"
-                aria-label="最大化"
-                onClick={() =>
-                  void run("切换窗口失败", async () => {
-                    if (await Window.IsMaximised()) await Window.UnMaximise();
-                    else await Window.Maximise();
-                  })
-                }
-              >
-                <Icon name="crop_square" />
-              </button>
-              <button
-                className="win-ctl close"
-                aria-label="关闭窗口"
-                onClick={() => {
-                  void WailsApplication.Quit().catch(() => undefined);
-                }}
-              >
-                <Icon name="close" />
-              </button>
-            </div>
-          )}
         </div>
       </header>
       <div className="shell-body">
